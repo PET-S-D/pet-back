@@ -1,0 +1,69 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: petdb
+          POSTGRES_USER: petuser
+          POSTGRES_PASSWORD: petpass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Instalar dependências
+        run: pip install -r requirements-dev.txt
+
+      - name: Verificar formatação (black)
+        run: black --check .
+
+      - name: Verificar lint (flake8)
+        run: flake8 .
+
+      - name: Rodar migrations
+        env:
+          SECRET_KEY: ci-secret-key-muito-segura
+          DEBUG: 'True'
+          ALLOWED_HOSTS: localhost,127.0.0.1
+          DB_NAME: petdb
+          DB_USER: petuser
+          DB_PASSWORD: petpass
+          DB_HOST: localhost
+          DB_PORT: '5432'
+        run: python manage.py migrate
+
+      - name: Rodar testes
+        env:
+          SECRET_KEY: ci-secret-key-muito-segura
+          DEBUG: 'True'
+          ALLOWED_HOSTS: localhost,127.0.0.1
+          DB_NAME: petdb
+          DB_USER: petuser
+          DB_PASSWORD: petpass
+          DB_HOST: localhost
+          DB_PORT: '5432'
+        run: python manage.py test

@@ -3,17 +3,27 @@ version: '3.9'
 services:
   db:
     image: postgres:16
+    container_name: pet-db
     environment:
-      POSTGRES_DB: petdb
-      POSTGRES_USER: petuser
-      POSTGRES_PASSWORD: petpass
+      POSTGRES_DB: ${DB_NAME:-petdb}
+      POSTGRES_USER: ${DB_USER:-petuser}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-petpass}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-petuser}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pet-network
+    restart: unless-stopped
 
   backend:
     build: .
+    container_name: pet-backend
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - .:/app
@@ -21,7 +31,15 @@ services:
       - "8000:8000"
     env_file: .env
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    networks:
+      - pet-network
+    restart: unless-stopped
+
+networks:
+  pet-network:
+    driver: bridge
 
 volumes:
   postgres_data:

@@ -42,3 +42,13 @@ O pipeline roda automaticamente em push e PR para `main` e `develop`:
 | Lint | `flake8` |
 | Migrations | `manage.py migrate` |
 | Testes | `manage.py test` (Postgres service) |
+
+## 🛠️ Qualidade de Código (Pre-commit)
+
+Este projeto utiliza o `pre-commit` para garantir que o código esteja formatado (Black) e dentro dos padrões (Flake8) antes de ser enviado para o repositório.
+
+Para habilitar a verificação automática na sua máquina, ative seu ambiente virtual e rode:
+
+```bash
+pip install pre-commit
+pre-commit install

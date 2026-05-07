@@ -33,7 +33,14 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Terceiros
     "rest_framework",
+<<<<<<< HEAD
     "corsheaders",
+=======
+    "rest_framework_simplejwt",
+    "corsheaders",
+    # Internos
+    "accounts",
+>>>>>>> f3ab51c7bdb6e8c07be0843f7ab3554aca96eb62
 ]
 
 MIDDLEWARE = [
@@ -89,7 +96,11 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
+<<<<<<< HEAD
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+=======
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",  # noqa: E501
+>>>>>>> f3ab51c7bdb6e8c07be0843f7ab3554aca96eb62
     },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
@@ -134,10 +145,25 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_AUTHENTICATION_CLASSES": [
+<<<<<<< HEAD
         "rest_framework.authentication.SessionAuthentication",
     ],
 }
 
+=======
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+}
+
+from datetime import timedelta  # noqa: E402
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}
+
+>>>>>>> f3ab51c7bdb6e8c07be0843f7ab3554aca96eb62
 
 # ===========================================================================
 # CORS

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 version: '3.9'
 
 services:
@@ -24,6 +25,22 @@ services:
   backend:
     build: .
     container_name: pet-backend
+=======
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: petdb
+      POSTGRES_USER: petuser
+      POSTGRES_PASSWORD: petpass
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build: .
+>>>>>>> f3ab51c7bdb6e8c07be0843f7ab3554aca96eb62
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - .:/app
@@ -31,6 +48,7 @@ services:
       - "8000:8000"
     env_file: .env
     depends_on:
+<<<<<<< HEAD
       db:
         condition: service_healthy
     networks:
@@ -40,6 +58,9 @@ services:
 networks:
   pet-network:
     driver: bridge
+=======
+      - db
+>>>>>>> f3ab51c7bdb6e8c07be0843f7ab3554aca96eb62
 
 volumes:
   postgres_data:

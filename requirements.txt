@@ -1,6 +1,9 @@
 Django>=5.0
 djangorestframework>=3.15
+<<<<<<< HEAD
+=======
 djangorestframework-simplejwt>=5.3
+>>>>>>> f3ab51c7bdb6e8c07be0843f7ab3554aca96eb62
 psycopg2-binary>=2.9
 python-decouple>=3.8
 django-cors-headers>=4.3

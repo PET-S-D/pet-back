@@ -75,7 +75,7 @@ class UserAdmin(BaseUserAdmin):
         ),
     )
 
-    # ── Ações customizadas ───────────────────────────────────────────────
+    # ── Ações customizadas ───────────────────────────────────────────────#
     actions = ["ativar_usuarios", "desativar_usuarios"]
 
     @admin.action(description="Ativar usuários selecionados")

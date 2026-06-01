@@ -49,7 +49,7 @@ class User(AbstractUser):
     #     related_name="profissionais",
     #     verbose_name="Unidade de vínculo",
     #     help_text="Unidade de saúde à qual o profissional está vinculado (RF03).",
-    # )
+    # )#
 
     # Campo obrigatório para login via email
     USERNAME_FIELD = "email"

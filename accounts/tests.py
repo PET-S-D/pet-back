@@ -1,4 +1,3 @@
-from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 from django.contrib.auth import get_user_model
@@ -10,6 +9,7 @@ class AuthTests(APITestCase):
     def setUp(self):
         # Cria um usuário de teste
         self.user = User.objects.create_user(
+            username="usuarioteste",
             email="teste@matricialmente.com",
             password="senhaforte123",
             first_name="Dr.",

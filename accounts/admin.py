@@ -1,7 +1,14 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.translation import gettext_lazy as _
-from .models import User
+from .models import Unidade, User
+
+
+@admin.register(Unidade)
+class UnidadeAdmin(admin.ModelAdmin):
+    list_display = ("nome", "tipo", "municipio")
+    list_filter = ("tipo",)
+    search_fields = ("nome", "municipio")
 
 
 @admin.register(User)
@@ -34,7 +41,7 @@ class UserAdmin(BaseUserAdmin):
         (
             "Perfil Matrici@mente",
             {
-                "fields": ("perfil",),
+                "fields": ("perfil", "unidade"),
                 "description": (
                     "Perfil determina as permissões e o fluxo do profissional. "
                 ),
@@ -68,6 +75,7 @@ class UserAdmin(BaseUserAdmin):
                     "first_name",
                     "last_name",
                     "perfil",
+                    "unidade",
                     "password1",
                     "password2",
                 ),

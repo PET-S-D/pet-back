@@ -26,7 +26,9 @@ def make_user(perfil, **kwargs):
 
 class AuthTests(APITestCase):
     def setUp(self):
-        self.user = make_user("GESTOR", username="usuarioteste", email="teste@matricialmente.com")
+        self.user = make_user(
+            "GESTOR", username="usuarioteste", email="teste@matricialmente.com"
+        )
         self.login_url = LOGIN_URL
         self.refresh_url = REFRESH_URL
         self.me_url = ME_URL
@@ -69,7 +71,9 @@ class UsersPermissaoTests(APITestCase):
         self.admin = make_user("ADMIN", username="admin_u", email="admin@test.com")
         self.aps = make_user("APS", username="aps_u", email="aps@test.com")
         self.gestor = make_user("GESTOR", username="gestor_u", email="gestor@test.com")
-        self.especializado = make_user("ESPECIALIZADO", username="esp_u", email="esp@test.com")
+        self.especializado = make_user(
+            "ESPECIALIZADO", username="esp_u", email="esp@test.com"
+        )
 
     def test_admin_pode_listar_usuarios(self):
         self.client.force_authenticate(user=self.admin)
@@ -100,7 +104,9 @@ class UsersCrudTests(APITestCase):
     """S1-03: testes de criacao, edicao e ativacao de usuarios."""
 
     def setUp(self):
-        self.admin = make_user("ADMIN", username="admin_crud", email="admin_crud@test.com")
+        self.admin = make_user(
+            "ADMIN", username="admin_crud", email="admin_crud@test.com"
+        )
         self.client.force_authenticate(user=self.admin)
 
     def test_criar_usuario(self):
@@ -150,15 +156,22 @@ class UsersCrudTests(APITestCase):
         self.assertTrue(all(p == "GESTOR" for p in perfis))
 
     def test_filtrar_por_status_ativo(self):
-        make_user("APS", username="inativo_u", email="inativo@test.com", is_active=False)
+        make_user(
+            "APS", username="inativo_u", email="inativo@test.com", is_active=False
+        )
         response = self.client.get(USERS_URL, {"is_active": "true"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         ativos = [u["is_active"] for u in response.data["results"]]
         self.assertTrue(all(ativos))
 
     def test_busca_por_nome(self):
-        make_user("APS", username="busca_u", email="busca@test.com",
-                  first_name="Joana", last_name="Silva")
+        make_user(
+            "APS",
+            username="busca_u",
+            email="busca@test.com",
+            first_name="Joana",
+            last_name="Silva",
+        )
         response = self.client.get(USERS_URL, {"search": "Joana"})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertGreaterEqual(response.data["count"], 1)
@@ -168,7 +181,9 @@ class UnidadeTests(APITestCase):
     """S1-04: testes basicos do endpoint de unidades."""
 
     def setUp(self):
-        self.user = make_user("APS", username="aps_unidade", email="aps_unidade@test.com")
+        self.user = make_user(
+            "APS", username="aps_unidade", email="aps_unidade@test.com"
+        )
         self.client.force_authenticate(user=self.user)
         Unidade.objects.create(nome="UBS Central", tipo="APS", municipio="Maceio")
         Unidade.objects.create(nome="CAPS II", tipo="CAPS", municipio="Maceio")

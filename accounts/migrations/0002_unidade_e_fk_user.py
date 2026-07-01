@@ -7,27 +7,59 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('accounts', '0001_initial'),
+        ("accounts", "0001_initial"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Unidade',
+            name="Unidade",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('nome', models.CharField(max_length=200, verbose_name='Nome')),
-                ('tipo', models.CharField(choices=[('APS', 'Atenção Primária à Saúde'), ('CAPS', 'Centro de Atenção Psicossocial'), ('AMBULATORIO', 'Ambulatório')], max_length=20, verbose_name='Tipo')),
-                ('municipio', models.CharField(blank=True, max_length=100, verbose_name='Município')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("nome", models.CharField(max_length=200, verbose_name="Nome")),
+                (
+                    "tipo",
+                    models.CharField(
+                        choices=[
+                            ("APS", "Atenção Primária à Saúde"),
+                            ("CAPS", "Centro de Atenção Psicossocial"),
+                            ("AMBULATORIO", "Ambulatório"),
+                        ],
+                        max_length=20,
+                        verbose_name="Tipo",
+                    ),
+                ),
+                (
+                    "municipio",
+                    models.CharField(
+                        blank=True, max_length=100, verbose_name="Município"
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Unidade',
-                'verbose_name_plural': 'Unidades',
-                'ordering': ['nome'],
+                "verbose_name": "Unidade",
+                "verbose_name_plural": "Unidades",
+                "ordering": ["nome"],
             },
         ),
         migrations.AddField(
-            model_name='user',
-            name='unidade',
-            field=models.ForeignKey(blank=True, help_text='Unidade de saúde à qual o profissional está vinculado (RF03).', null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='profissionais', to='accounts.unidade', verbose_name='Unidade de vínculo'),
+            model_name="user",
+            name="unidade",
+            field=models.ForeignKey(
+                blank=True,
+                help_text="Unidade de saúde à qual o profissional está vinculado (RF03).",
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="profissionais",
+                to="accounts.unidade",
+                verbose_name="Unidade de vínculo",
+            ),
         ),
     ]

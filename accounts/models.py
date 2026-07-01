@@ -3,6 +3,35 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
+class Unidade(models.Model):
+    """Unidade de saúde à qual os profissionais são vinculados (RF03)."""
+
+    class Tipo(models.TextChoices):
+        APS = "APS", "Atenção Primária à Saúde"
+        CAPS = "CAPS", "Centro de Atenção Psicossocial"
+        AMBULATORIO = "AMBULATORIO", "Ambulatório"
+
+    nome = models.CharField(max_length=200, verbose_name="Nome")
+    tipo = models.CharField(
+        max_length=20,
+        choices=Tipo.choices,
+        verbose_name="Tipo",
+    )
+    municipio = models.CharField(
+        max_length=100,
+        blank=True,
+        verbose_name="Município",
+    )
+
+    class Meta:
+        verbose_name = "Unidade"
+        verbose_name_plural = "Unidades"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return f"{self.nome} ({self.get_tipo_display()})"
+
+
 class User(AbstractUser):
     """
     Modelo de usuário customizado do Matrici@mente.
@@ -41,15 +70,15 @@ class User(AbstractUser):
         help_text="Define as permissões e o fluxo do profissional na plataforma.",
     )
 
-    # unidade = models.ForeignKey(
-    #     "core.Unidade",
-    #     on_delete=models.SET_NULL,
-    #     null=True,
-    #     blank=True,
-    #     related_name="profissionais",
-    #     verbose_name="Unidade de vínculo",
-    #     help_text="Unidade de saúde à qual o profissional está vinculado (RF03).",
-    # )#
+    unidade = models.ForeignKey(
+        "accounts.Unidade",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="profissionais",
+        verbose_name="Unidade de vínculo",
+        help_text="Unidade de saúde à qual o profissional está vinculado (RF03).",
+    )
 
     # Campo obrigatório para login via email
     USERNAME_FIELD = "email"

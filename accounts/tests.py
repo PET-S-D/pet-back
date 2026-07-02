@@ -55,3 +55,47 @@ class AuthTests(APITestCase):
         # Tenta acessar sem token
         response = self.client.get(self.me_url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+class UserCRUDTests(APITestCase):
+    def setUp(self):
+        self.admin_user = User.objects.create_user(
+            username="admin_sistema",
+            email="admin@matricialmente.com",
+            password="senhaforte123",
+            first_name="Admin",
+            last_name="Sistema",
+            perfil="ADMIN",
+        )
+        self.aps_user = User.objects.create_user(
+            username="enf_aps",
+            email="aps@matricialmente.com",
+            password="senhaforte123",
+            first_name="Enfermeira",
+            last_name="APS",
+            perfil="APS",
+        )
+        self.users_url = "/api/users/" # Ajuste conforme o mapeamento exato do seu ROOT_URLCONF
+
+    def test_admin_pode_acessar_crud_de_usuarios(self):
+        self.client.force_authenticate(user=self.admin_user)
+        response = self.client.get(self.users_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_perfil_aps_recebe_403_no_crud_de_usuarios(self):
+        self.client.force_authenticate(user=self.aps_user)
+        response = self.client.get(self.users_url)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_criacao_de_usuario_com_email_duplicado_retorna_erro(self):
+        self.client.force_authenticate(user=self.admin_user)
+        payload = {
+            "username": "novo_usuario",
+            "email": "aps@matricialmente.com", # Email já existe
+            "first_name": "Teste",
+            "last_name": "Duplicado",
+            "perfil": "ESPECIALIZADO",
+            "password": "senha"
+        }
+        response = self.client.post(self.users_url, payload)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("email", response.data)

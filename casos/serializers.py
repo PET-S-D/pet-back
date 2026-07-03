@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from accounts.models import Unidade
+from accounts.serializers import UnidadeSerializer
 
 from .models import Caso
 
@@ -12,7 +13,15 @@ class CasoSerializer(serializers.ModelSerializer):
     Na criação (S2-02) o cliente informa apenas `prontuario`, `descricao` e
     `unidade_destino`. O `criador`, a `unidade_origem` e o `estado` inicial
     são definidos pela view/model — por isso são somente-leitura aqui.
+
+    Os campos `*_detail`, `criador_nome` e `estado_display` são somente-leitura
+    e existem para a listagem (S2-03) e as telas do front-end.
     """
+
+    unidade_origem_detail = UnidadeSerializer(source="unidade_origem", read_only=True)
+    unidade_destino_detail = UnidadeSerializer(source="unidade_destino", read_only=True)
+    criador_nome = serializers.CharField(source="criador.get_full_name", read_only=True)
+    estado_display = serializers.CharField(source="get_estado_display", read_only=True)
 
     class Meta:
         model = Caso
@@ -21,9 +30,13 @@ class CasoSerializer(serializers.ModelSerializer):
             "prontuario",
             "descricao",
             "unidade_origem",
+            "unidade_origem_detail",
             "unidade_destino",
+            "unidade_destino_detail",
             "criador",
+            "criador_nome",
             "estado",
+            "estado_display",
             "created_at",
             "updated_at",
         ]

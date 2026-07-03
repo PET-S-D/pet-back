@@ -1,3 +1,5 @@
+from django.contrib.auth import get_user_model
+from django.db.models import Q
 from rest_framework import mixins, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -6,18 +8,62 @@ from .models import Caso
 from .permissions import IsAPS
 from .serializers import CasoSerializer
 
+User = get_user_model()
 
-class CasoViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
+
+class CasoViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    viewsets.GenericViewSet,
+):
     """
     Endpoints de casos de matriciamento.
 
-    S2-02: criação de caso (POST /api/casos/) — apenas perfil APS. A
-    listagem (GET) será adicionada em S2-03.
+    - `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.
+    - `GET /api/casos/` (S2-03): lista casos com escopo por perfil,
+      filtros (estado, unidade, data) e paginação.
     """
 
     serializer_class = CasoSerializer
-    permission_classes = [IsAuthenticated, IsAPS]
-    queryset = Caso.objects.all()
+
+    def get_permissions(self):
+        # Criar exige perfil APS; listar basta estar autenticado (o escopo
+        # por perfil é aplicado no queryset).
+        if self.action == "create":
+            return [IsAuthenticated(), IsAPS()]
+        return [IsAuthenticated()]
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = Caso.objects.select_related("unidade_origem", "unidade_destino", "criador")
+
+        # Escopo por perfil: APS vê os casos que criou; ESPECIALIZADO vê os
+        # casos destinados à sua unidade; GESTOR/ADMIN veem todos.
+        perfil = getattr(user, "perfil", None)
+        if perfil == User.Perfil.APS:
+            qs = qs.filter(criador=user)
+        elif perfil == User.Perfil.ESPECIALIZADO:
+            qs = qs.filter(unidade_destino=user.unidade)
+
+        params = self.request.query_params
+
+        estado = params.get("estado")
+        if estado:
+            qs = qs.filter(estado=estado)
+
+        unidade = params.get("unidade")
+        if unidade:
+            qs = qs.filter(Q(unidade_origem=unidade) | Q(unidade_destino=unidade))
+
+        data_inicio = params.get("data_inicio")
+        if data_inicio:
+            qs = qs.filter(created_at__date__gte=data_inicio)
+
+        data_fim = params.get("data_fim")
+        if data_fim:
+            qs = qs.filter(created_at__date__lte=data_fim)
+
+        return qs
 
     def perform_create(self, serializer):
         user = self.request.user

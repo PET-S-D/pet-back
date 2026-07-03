@@ -165,3 +165,126 @@ class CasoCreateTests(APITestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn("descricao", resp.data)
         self.assertIn("unidade_destino", resp.data)
+
+
+class CasoListTests(APITestCase):
+    """Testes do endpoint GET /api/casos/ (S2-03)."""
+
+    URL = "/api/casos/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs_a = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.ubs_b = Unidade.objects.create(nome="UBS B", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.ambul = Unidade.objects.create(
+            nome="Ambulatório X", tipo=Unidade.Tipo.AMBULATORIO
+        )
+
+        cls.aps_a = User.objects.create_user(
+            username="apsa",
+            email="apsa@test.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs_a,
+        )
+        cls.aps_b = User.objects.create_user(
+            username="apsb",
+            email="apsb@test.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs_b,
+        )
+        cls.esp_caps = User.objects.create_user(
+            username="espcaps",
+            email="espcaps@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="gestor@test.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+
+        # aps_a -> caps (2 casos, estados diferentes); aps_b -> ambul (1 caso)
+        cls.caso1 = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=cls.ubs_a,
+            unidade_destino=cls.caps,
+            criador=cls.aps_a,
+        )
+        cls.caso2 = Caso.objects.create(
+            prontuario="P2",
+            descricao="d",
+            unidade_origem=cls.ubs_a,
+            unidade_destino=cls.caps,
+            criador=cls.aps_a,
+            estado=Caso.Estado.EM_DISCUSSAO,
+        )
+        cls.caso3 = Caso.objects.create(
+            prontuario="P3",
+            descricao="d",
+            unidade_origem=cls.ubs_b,
+            unidade_destino=cls.ambul,
+            criador=cls.aps_b,
+        )
+
+    def _ids(self, resp):
+        return {c["id"] for c in resp.data["results"]}
+
+    def test_anonimo_401(self):
+        resp = self.client.get(self.URL)
+        self.assertEqual(resp.status_code, 401)
+
+    def test_resposta_paginada(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL)
+        self.assertEqual(resp.status_code, 200)
+        for key in ("count", "next", "previous", "results"):
+            self.assertIn(key, resp.data)
+
+    def test_aps_ve_so_seus_casos(self):
+        self.client.force_authenticate(self.aps_a)
+        resp = self.client.get(self.URL)
+        self.assertEqual(self._ids(resp), {self.caso1.id, self.caso2.id})
+
+    def test_especialista_ve_so_casos_destinados_sua_unidade(self):
+        self.client.force_authenticate(self.esp_caps)
+        resp = self.client.get(self.URL)
+        self.assertEqual(self._ids(resp), {self.caso1.id, self.caso2.id})
+
+    def test_gestor_ve_todos(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL)
+        self.assertEqual(self._ids(resp), {self.caso1.id, self.caso2.id, self.caso3.id})
+
+    def test_filtro_por_estado(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL, {"estado": Caso.Estado.EM_DISCUSSAO})
+        self.assertEqual(self._ids(resp), {self.caso2.id})
+
+    def test_filtro_por_unidade(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL, {"unidade": self.ambul.id})
+        self.assertEqual(self._ids(resp), {self.caso3.id})
+
+    def test_filtro_por_data_fim_no_passado_retorna_vazio(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL, {"data_fim": "2000-01-01"})
+        self.assertEqual(self._ids(resp), set())
+
+    def test_serializer_inclui_campos_de_detalhe(self):
+        self.client.force_authenticate(self.aps_a)
+        resp = self.client.get(self.URL)
+        caso = resp.data["results"][0]
+        for key in (
+            "unidade_origem_detail",
+            "unidade_destino_detail",
+            "criador_nome",
+            "estado_display",
+        ):
+            self.assertIn(key, caso)

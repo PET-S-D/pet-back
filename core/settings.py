@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "corsheaders",
     # Internos
     "accounts",
+    "casos",
 ]
 
 MIDDLEWARE = [

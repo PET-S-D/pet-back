@@ -1,0 +1,88 @@
+from django.conf import settings
+from django.db import models
+
+
+class Caso(models.Model):
+    """
+    Caso de matriciamento (RF05).
+
+    Representa a solicitação de apoio que um profissional da Atenção
+    Primária (APS) abre para uma unidade de Atenção Especializada. O caso
+    percorre uma máquina de estados (ver `Estado`) do momento em que é
+    aberto até o encerramento ou recusa.
+
+    LGPD: o campo `prontuario` guarda apenas o identificador do prontuário
+    do paciente (referência), não dados clínicos ou pessoais diretos. A
+    descrição clínica deve evitar dados identificáveis sempre que possível.
+    """
+
+    class Estado(models.TextChoices):
+        ABERTO = "ABERTO", "Aberto"
+        EM_DISCUSSAO = "EM_DISCUSSAO", "Em discussão"
+        AGUARDANDO_REUNIAO = "AGUARDANDO_REUNIAO", "Aguardando reunião"
+        AGUARDANDO_COMPLEMENTO = (
+            "AGUARDANDO_COMPLEMENTO",
+            "Aguardando complemento",
+        )
+        ENCERRADO = "ENCERRADO", "Encerrado"
+        RECUSADO = "RECUSADO", "Recusado"
+
+    prontuario = models.CharField(
+        max_length=50,
+        verbose_name="Prontuário",
+        help_text="Identificador do prontuário do paciente (referência).",
+    )
+
+    descricao = models.TextField(
+        verbose_name="Descrição",
+        help_text="Descrição clínica do caso para discussão com o especialista.",
+    )
+
+    unidade_origem = models.ForeignKey(
+        "accounts.Unidade",
+        on_delete=models.PROTECT,
+        related_name="casos_originados",
+        verbose_name="Unidade de origem",
+        help_text="Unidade da APS que abriu o caso.",
+    )
+
+    unidade_destino = models.ForeignKey(
+        "accounts.Unidade",
+        on_delete=models.PROTECT,
+        related_name="casos_recebidos",
+        verbose_name="Unidade de destino",
+        help_text="Unidade especializada que recebe o caso.",
+    )
+
+    criador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="casos_criados",
+        verbose_name="Criador",
+        help_text="Profissional APS que abriu o caso.",
+    )
+
+    estado = models.CharField(
+        max_length=25,
+        choices=Estado.choices,
+        default=Estado.ABERTO,
+        verbose_name="Estado",
+        help_text="Etapa atual do caso na máquina de estados.",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Criado em",
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        verbose_name="Atualizado em",
+    )
+
+    class Meta:
+        verbose_name = "Caso"
+        verbose_name_plural = "Casos"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Caso #{self.pk} — {self.get_estado_display()}"

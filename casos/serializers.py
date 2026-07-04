@@ -3,7 +3,35 @@ from rest_framework import serializers
 from accounts.models import Unidade
 from accounts.serializers import UnidadeSerializer
 
-from .models import Caso
+from .models import Caso, CasoHistorico
+
+
+class CasoHistoricoSerializer(serializers.ModelSerializer):
+    """Uma entrada da timeline de auditoria de um caso (S2-07)."""
+
+    autor_nome = serializers.CharField(source="autor.get_full_name", read_only=True)
+    estado_anterior_display = serializers.SerializerMethodField()
+    estado_novo_display = serializers.CharField(
+        source="get_estado_novo_display", read_only=True
+    )
+
+    class Meta:
+        model = CasoHistorico
+        fields = [
+            "id",
+            "estado_anterior",
+            "estado_anterior_display",
+            "estado_novo",
+            "estado_novo_display",
+            "autor",
+            "autor_nome",
+            "created_at",
+        ]
+
+    def get_estado_anterior_display(self, obj):
+        if not obj.estado_anterior:
+            return ""
+        return Caso.Estado(obj.estado_anterior).label
 
 
 class CasoSerializer(serializers.ModelSerializer):
@@ -55,3 +83,12 @@ class CasoSerializer(serializers.ModelSerializer):
                 "A unidade de destino deve ser especializada (CAPS ou Ambulatório)."
             )
         return unidade
+
+
+class CasoDetailSerializer(CasoSerializer):
+    """Caso com a timeline de histórico embutida (usado no retrieve)."""
+
+    historico = CasoHistoricoSerializer(many=True, read_only=True)
+
+    class Meta(CasoSerializer.Meta):
+        fields = CasoSerializer.Meta.fields + ["historico"]

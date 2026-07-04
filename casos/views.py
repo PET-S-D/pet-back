@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 
 from .models import Caso
 from .permissions import IsAPS
-from .serializers import CasoSerializer
+from .serializers import CasoDetailSerializer, CasoSerializer
 
 User = get_user_model()
 
@@ -14,6 +14,7 @@ User = get_user_model()
 class CasoViewSet(
     mixins.CreateModelMixin,
     mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
     viewsets.GenericViewSet,
 ):
     """
@@ -22,13 +23,20 @@ class CasoViewSet(
     - `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.
     - `GET /api/casos/` (S2-03): lista casos com escopo por perfil,
       filtros (estado, unidade, data) e paginação.
+    - `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de
+      histórico. O escopo por perfil vale aqui também (fora do escopo → 404).
     """
 
     serializer_class = CasoSerializer
 
+    def get_serializer_class(self):
+        if self.action == "retrieve":
+            return CasoDetailSerializer
+        return CasoSerializer
+
     def get_permissions(self):
-        # Criar exige perfil APS; listar basta estar autenticado (o escopo
-        # por perfil é aplicado no queryset).
+        # Criar exige perfil APS; listar/detalhar basta estar autenticado (o
+        # escopo por perfil é aplicado no queryset).
         if self.action == "create":
             return [IsAuthenticated(), IsAPS()]
         return [IsAuthenticated()]
@@ -36,6 +44,9 @@ class CasoViewSet(
     def get_queryset(self):
         user = self.request.user
         qs = Caso.objects.select_related("unidade_origem", "unidade_destino", "criador")
+
+        if self.action == "retrieve":
+            qs = qs.prefetch_related("historico", "historico__autor")
 
         # Escopo por perfil: APS vê os casos que criou; ESPECIALIZADO vê os
         # casos destinados à sua unidade; GESTOR/ADMIN veem todos.

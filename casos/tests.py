@@ -290,6 +290,91 @@ class CasoListTests(APITestCase):
             self.assertIn(key, caso)
 
 
+class CasoRetrieveTests(APITestCase):
+    """Testes do endpoint GET /api/casos/{id}/ (S2-07)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.outra = Unidade.objects.create(
+            nome="Ambulatório Z", tipo=Unidade.Tipo.AMBULATORIO
+        )
+
+        cls.aps = User.objects.create_user(
+            username="apsa",
+            email="apsa@test.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp_caps = User.objects.create_user(
+            username="espcaps",
+            email="espcaps@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.esp_outra = User.objects.create_user(
+            username="espoutra",
+            email="espoutra@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.outra,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="gestor@test.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        cls.caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    def _url(self, pk):
+        return f"/api/casos/{pk}/"
+
+    def test_criador_acessa_detalhe(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.get(self._url(self.caso.id))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["id"], self.caso.id)
+
+    def test_detalhe_inclui_timeline_historico(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.get(self._url(self.caso.id))
+        self.assertIn("historico", resp.data)
+        self.assertEqual(len(resp.data["historico"]), 1)
+        entrada = resp.data["historico"][0]
+        self.assertEqual(entrada["estado_novo"], Caso.Estado.ABERTO)
+        self.assertEqual(entrada["estado_anterior"], "")
+
+    def test_especialista_do_destino_acessa(self):
+        self.client.force_authenticate(self.esp_caps)
+        resp = self.client.get(self._url(self.caso.id))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_gestor_acessa(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self._url(self.caso.id))
+        self.assertEqual(resp.status_code, 200)
+
+    def test_fora_de_escopo_retorna_404(self):
+        # especialista de outra unidade não enxerga o caso
+        self.client.force_authenticate(self.esp_outra)
+        resp = self.client.get(self._url(self.caso.id))
+        self.assertEqual(resp.status_code, 404)
+
+    def test_anonimo_401(self):
+        resp = self.client.get(self._url(self.caso.id))
+        self.assertEqual(resp.status_code, 401)
+
+
 class CasoHistoricoTests(TestCase):
     """Auditoria automática via signals (S2-04)."""
 

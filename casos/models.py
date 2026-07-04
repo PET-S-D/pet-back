@@ -86,3 +86,58 @@ class Caso(models.Model):
 
     def __str__(self):
         return f"Caso #{self.pk} — {self.get_estado_display()}"
+
+
+class CasoHistorico(models.Model):
+    """
+    Registro de auditoria das mudanças de estado de um caso (RF05 / LGPD).
+
+    Cada linha guarda a transição (estado anterior → novo), quem realizou a
+    ação e quando. É criado automaticamente por signals sempre que um Caso é
+    aberto ou muda de estado — nunca manualmente pela API.
+    """
+
+    caso = models.ForeignKey(
+        "casos.Caso",
+        on_delete=models.CASCADE,
+        related_name="historico",
+        verbose_name="Caso",
+    )
+
+    estado_anterior = models.CharField(
+        max_length=25,
+        choices=Caso.Estado.choices,
+        blank=True,
+        verbose_name="Estado anterior",
+        help_text="Vazio quando o caso é aberto (não há estado anterior).",
+    )
+
+    estado_novo = models.CharField(
+        max_length=25,
+        choices=Caso.Estado.choices,
+        verbose_name="Estado novo",
+    )
+
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="acoes_historico",
+        verbose_name="Autor",
+        help_text="Profissional que realizou a ação (nulo se automática).",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Registrado em",
+    )
+
+    class Meta:
+        verbose_name = "Histórico de caso"
+        verbose_name_plural = "Históricos de casos"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        origem = self.estado_anterior or "∅"
+        return f"Caso #{self.caso_id}: {origem} → {self.estado_novo}"

@@ -288,3 +288,98 @@ class CasoListTests(APITestCase):
             "estado_display",
         ):
             self.assertIn(key, caso)
+
+
+class CasoHistoricoTests(TestCase):
+    """Auditoria automática via signals (S2-04)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS Centro", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps1",
+            email="aps1@test.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp1",
+            email="esp1@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+
+    def _novo_caso(self):
+        return Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=self.ubs,
+            unidade_destino=self.caps,
+            criador=self.aps,
+        )
+
+    def test_abertura_gera_historico_inicial(self):
+        caso = self._novo_caso()
+        historico = caso.historico.all()
+        self.assertEqual(historico.count(), 1)
+        h = historico.first()
+        self.assertEqual(h.estado_anterior, "")
+        self.assertEqual(h.estado_novo, Caso.Estado.ABERTO)
+
+    def test_autor_da_abertura_e_o_criador(self):
+        caso = self._novo_caso()
+        self.assertEqual(caso.historico.first().autor, self.aps)
+
+    def test_mudanca_de_estado_gera_novo_historico(self):
+        caso = self._novo_caso()
+        caso.estado = Caso.Estado.EM_DISCUSSAO
+        caso._autor = self.esp
+        caso.save()
+        self.assertEqual(caso.historico.count(), 2)
+        h = caso.historico.last()
+        self.assertEqual(h.estado_anterior, Caso.Estado.ABERTO)
+        self.assertEqual(h.estado_novo, Caso.Estado.EM_DISCUSSAO)
+        self.assertEqual(h.autor, self.esp)
+
+    def test_save_sem_mudar_estado_nao_gera_historico(self):
+        caso = self._novo_caso()
+        caso.descricao = "descrição editada"
+        caso.save()
+        self.assertEqual(caso.historico.count(), 1)
+
+    def test_historico_ordenado_por_data(self):
+        caso = self._novo_caso()
+        caso.estado = Caso.Estado.EM_DISCUSSAO
+        caso.save()
+        caso.estado = Caso.Estado.ENCERRADO
+        caso.save()
+        estados = list(caso.historico.values_list("estado_novo", flat=True))
+        self.assertEqual(
+            estados,
+            [
+                Caso.Estado.ABERTO,
+                Caso.Estado.EM_DISCUSSAO,
+                Caso.Estado.ENCERRADO,
+            ],
+        )
+
+    def test_criar_via_api_registra_historico(self):
+        from rest_framework.test import APIClient
+
+        client = APIClient()
+        client.force_authenticate(self.aps)
+        resp = client.post(
+            "/api/casos/",
+            {
+                "prontuario": "PRT-API",
+                "descricao": "via api",
+                "unidade_destino": self.caps.id,
+            },
+        )
+        self.assertEqual(resp.status_code, 201)
+        caso = Caso.objects.get(pk=resp.data["id"])
+        self.assertEqual(caso.historico.count(), 1)
+        self.assertEqual(caso.historico.first().autor, self.aps)

@@ -28,7 +28,7 @@ class CasoHistoricoSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
-    def get_estado_anterior_display(self, obj):
+    def get_estado_anterior_display(self, obj) -> str:
         if not obj.estado_anterior:
             return ""
         return Caso.Estado(obj.estado_anterior).label

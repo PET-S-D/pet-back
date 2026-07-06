@@ -118,6 +118,12 @@ class CasoHistorico(models.Model):
         verbose_name="Estado novo",
     )
 
+    motivo = models.TextField(
+        blank=True,
+        verbose_name="Motivo",
+        help_text="Justificativa da ação (obrigatória em recusa e pedido de complemento).",
+    )
+
     autor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

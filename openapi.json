@@ -455,7 +455,7 @@
         "/api/casos/": {
             "get": {
                 "operationId": "api_casos_list",
-                "description": "Endpoints de casos de matriciamento.\n\n- `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.\n- `GET /api/casos/` (S2-03): lista casos com escopo por perfil,\n  filtros (estado, unidade, data) e paginação.\n- `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de\n  histórico. O escopo por perfil vale aqui também (fora do escopo → 404).",
+                "description": "Endpoints de casos de matriciamento.\n\n- `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.\n- `GET /api/casos/` (S2-03): lista casos com escopo por perfil,\n  filtros (estado, unidade, data) e paginação.\n- `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de\n  histórico. O escopo por perfil vale aqui também (fora do escopo → 404).\n- `POST /api/casos/{id}/transicao/` (S3-01): muda o estado do caso\n  respeitando a máquina de estados e o papel do usuário no caso.",
                 "parameters": [
                     {
                         "name": "page",
@@ -490,7 +490,7 @@
             },
             "post": {
                 "operationId": "api_casos_create",
-                "description": "Endpoints de casos de matriciamento.\n\n- `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.\n- `GET /api/casos/` (S2-03): lista casos com escopo por perfil,\n  filtros (estado, unidade, data) e paginação.\n- `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de\n  histórico. O escopo por perfil vale aqui também (fora do escopo → 404).",
+                "description": "Endpoints de casos de matriciamento.\n\n- `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.\n- `GET /api/casos/` (S2-03): lista casos com escopo por perfil,\n  filtros (estado, unidade, data) e paginação.\n- `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de\n  histórico. O escopo por perfil vale aqui também (fora do escopo → 404).\n- `POST /api/casos/{id}/transicao/` (S3-01): muda o estado do caso\n  respeitando a máquina de estados e o papel do usuário no caso.",
                 "tags": [
                     "api"
                 ],
@@ -536,7 +536,7 @@
         "/api/casos/{id}/": {
             "get": {
                 "operationId": "api_casos_retrieve",
-                "description": "Endpoints de casos de matriciamento.\n\n- `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.\n- `GET /api/casos/` (S2-03): lista casos com escopo por perfil,\n  filtros (estado, unidade, data) e paginação.\n- `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de\n  histórico. O escopo por perfil vale aqui também (fora do escopo → 404).",
+                "description": "Endpoints de casos de matriciamento.\n\n- `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.\n- `GET /api/casos/` (S2-03): lista casos com escopo por perfil,\n  filtros (estado, unidade, data) e paginação.\n- `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de\n  histórico. O escopo por perfil vale aqui também (fora do escopo → 404).\n- `POST /api/casos/{id}/transicao/` (S3-01): muda o estado do caso\n  respeitando a máquina de estados e o papel do usuário no caso.",
                 "parameters": [
                     {
                         "in": "path",
@@ -562,6 +562,63 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/CasoDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/casos/{id}/transicao/": {
+            "post": {
+                "operationId": "api_casos_transicao_create",
+                "description": "Muda o estado do caso (S3-01).\n\nValida a transição contra a máquina de estados e o papel do usuário\nno caso. Transição não permitida → 403. Estados de recusa e pedido de\ncomplemento exigem `motivo` → 400 se ausente. A mudança é auditada\nautomaticamente (CasoHistorico) com autor e motivo.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
                                 }
                             }
                         },
@@ -809,6 +866,10 @@
                     "estado_novo_display": {
                         "type": "string",
                         "readOnly": true
+                    },
+                    "motivo": {
+                        "type": "string",
+                        "description": "Justificativa da ação (obrigatória em recusa e pedido de complemento)."
                     },
                     "autor": {
                         "type": "integer",

@@ -23,6 +23,7 @@ class CasoHistoricoSerializer(serializers.ModelSerializer):
             "estado_anterior_display",
             "estado_novo",
             "estado_novo_display",
+            "motivo",
             "autor",
             "autor_nome",
             "created_at",
@@ -92,3 +93,10 @@ class CasoDetailSerializer(CasoSerializer):
 
     class Meta(CasoSerializer.Meta):
         fields = CasoSerializer.Meta.fields + ["historico"]
+
+
+class TransicaoSerializer(serializers.Serializer):
+    """Entrada da ação de transição de estado (S3-01)."""
+
+    estado = serializers.ChoiceField(choices=Caso.Estado.choices)
+    motivo = serializers.CharField(required=False, allow_blank=True, default="")

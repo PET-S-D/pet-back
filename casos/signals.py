@@ -28,6 +28,7 @@ def registrar_historico(sender, instance, created, **kwargs):
     alteração). Na abertura, usa o `criador` como autor por padrão.
     """
     autor = getattr(instance, "_autor", None)
+    motivo = getattr(instance, "_motivo", "")
 
     if created:
         CasoHistorico.objects.create(
@@ -45,4 +46,5 @@ def registrar_historico(sender, instance, created, **kwargs):
             estado_anterior=anterior,
             estado_novo=instance.estado,
             autor=autor,
+            motivo=motivo,
         )

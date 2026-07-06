@@ -1,12 +1,15 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from rest_framework import mixins, viewsets
-from rest_framework.exceptions import ValidationError
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from .models import Caso
 from .permissions import IsAPS
-from .serializers import CasoDetailSerializer, CasoSerializer
+from .serializers import CasoDetailSerializer, CasoSerializer, TransicaoSerializer
+from .transitions import ESTADOS_QUE_EXIGEM_MOTIVO, pode_transicionar
 
 User = get_user_model()
 
@@ -25,6 +28,8 @@ class CasoViewSet(
       filtros (estado, unidade, data) e paginação.
     - `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de
       histórico. O escopo por perfil vale aqui também (fora do escopo → 404).
+    - `POST /api/casos/{id}/transicao/` (S3-01): muda o estado do caso
+      respeitando a máquina de estados e o papel do usuário no caso.
     """
 
     serializer_class = CasoSerializer
@@ -85,3 +90,40 @@ class CasoViewSet(
         # criador e unidade_origem vêm do usuário autenticado; estado inicial
         # é ABERTO (default do model), nunca do payload.
         serializer.save(criador=user, unidade_origem=user.unidade)
+
+    @action(detail=True, methods=["post"], url_path="transicao")
+    def transicao(self, request, pk=None):
+        """
+        Muda o estado do caso (S3-01).
+
+        Valida a transição contra a máquina de estados e o papel do usuário
+        no caso. Transição não permitida → 403. Estados de recusa e pedido de
+        complemento exigem `motivo` → 400 se ausente. A mudança é auditada
+        automaticamente (CasoHistorico) com autor e motivo.
+        """
+        caso = self.get_object()  # respeita o escopo por perfil (404 fora dele)
+
+        serializer = TransicaoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        novo_estado = serializer.validated_data["estado"]
+        motivo = serializer.validated_data.get("motivo", "").strip()
+
+        if not pode_transicionar(request.user, caso, novo_estado):
+            raise PermissionDenied(
+                "Transição não permitida para o seu perfil ou o estado atual do caso."
+            )
+
+        if novo_estado in ESTADOS_QUE_EXIGEM_MOTIVO and not motivo:
+            raise ValidationError({"motivo": "O motivo é obrigatório para esta ação."})
+
+        caso._autor = request.user
+        caso._motivo = motivo
+        caso.estado = novo_estado
+        caso.save()
+
+        caso = (
+            self.get_queryset()
+            .prefetch_related("historico", "historico__autor")
+            .get(pk=caso.pk)
+        )
+        return Response(CasoDetailSerializer(caso).data)

@@ -468,3 +468,135 @@ class CasoHistoricoTests(TestCase):
         caso = Caso.objects.get(pk=resp.data["id"])
         self.assertEqual(caso.historico.count(), 1)
         self.assertEqual(caso.historico.first().autor, self.aps)
+
+
+class CasoTransicaoTests(APITestCase):
+    """Testes do endpoint POST /api/casos/{id}/transicao/ (S3-01)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.outra = Unidade.objects.create(
+            nome="Ambulatório Z", tipo=Unidade.Tipo.AMBULATORIO
+        )
+        cls.aps = User.objects.create_user(
+            username="apsa",
+            email="apsa@test.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.esp_outra = User.objects.create_user(
+            username="espoutra",
+            email="espoutra@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.outra,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="gestor@test.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+
+    def setUp(self):
+        self.caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=self.ubs,
+            unidade_destino=self.caps,
+            criador=self.aps,
+        )
+
+    def _url(self, pk=None):
+        return f"/api/casos/{pk or self.caso.id}/transicao/"
+
+    def test_especialista_inicia_discussao(self):
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self._url(), {"estado": "EM_DISCUSSAO"})
+        self.assertEqual(resp.status_code, 200)
+        self.caso.refresh_from_db()
+        self.assertEqual(self.caso.estado, Caso.Estado.EM_DISCUSSAO)
+
+    def test_transicao_gera_historico_com_autor(self):
+        self.client.force_authenticate(self.esp)
+        self.client.post(self._url(), {"estado": "EM_DISCUSSAO"})
+        h = self.caso.historico.last()
+        self.assertEqual(h.estado_anterior, Caso.Estado.ABERTO)
+        self.assertEqual(h.estado_novo, Caso.Estado.EM_DISCUSSAO)
+        self.assertEqual(h.autor, self.esp)
+
+    def test_transicao_invalida_para_o_estado_atual_403(self):
+        # ABERTO -> ENCERRADO não é permitido diretamente
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self._url(), {"estado": "ENCERRADO"})
+        self.assertEqual(resp.status_code, 403)
+        self.caso.refresh_from_db()
+        self.assertEqual(self.caso.estado, Caso.Estado.ABERTO)
+
+    def test_perfil_sem_papel_no_caso_403(self):
+        # gestor vê o caso (escopo total) mas não tem papel para transicionar
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.post(self._url(), {"estado": "EM_DISCUSSAO"})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_especialista_de_outra_unidade_404(self):
+        self.client.force_authenticate(self.esp_outra)
+        resp = self.client.post(self._url(), {"estado": "EM_DISCUSSAO"})
+        self.assertEqual(resp.status_code, 404)
+
+    def test_anonimo_401(self):
+        resp = self.client.post(self._url(), {"estado": "EM_DISCUSSAO"})
+        self.assertEqual(resp.status_code, 401)
+
+    def test_estado_invalido_400(self):
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self._url(), {"estado": "NAO_EXISTE"})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_recusar_exige_motivo(self):
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self._url(), {"estado": "RECUSADO"})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("motivo", resp.data)
+
+    def test_recusar_com_motivo_ok_e_auditado(self):
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(
+            self._url(), {"estado": "RECUSADO", "motivo": "Fora do escopo do CAPS."}
+        )
+        self.assertEqual(resp.status_code, 200)
+        h = self.caso.historico.last()
+        self.assertEqual(h.estado_novo, Caso.Estado.RECUSADO)
+        self.assertEqual(h.motivo, "Fora do escopo do CAPS.")
+
+    def test_solicitar_complemento_exige_motivo(self):
+        self.caso.estado = Caso.Estado.EM_DISCUSSAO
+        self.caso.save()
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self._url(), {"estado": "AGUARDANDO_COMPLEMENTO"})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_criador_responde_complemento(self):
+        # ESP pede complemento; APS devolve para discussão
+        self.caso.estado = Caso.Estado.AGUARDANDO_COMPLEMENTO
+        self.caso.save()
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self._url(), {"estado": "EM_DISCUSSAO"})
+        self.assertEqual(resp.status_code, 200)
+        self.caso.refresh_from_db()
+        self.assertEqual(self.caso.estado, Caso.Estado.EM_DISCUSSAO)
+
+    def test_criador_nao_inicia_discussao_403(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self._url(), {"estado": "EM_DISCUSSAO"})
+        self.assertEqual(resp.status_code, 403)

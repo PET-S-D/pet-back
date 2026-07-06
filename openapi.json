@@ -570,6 +570,98 @@
                 }
             }
         },
+        "/api/casos/{id}/comentarios/": {
+            "get": {
+                "operationId": "api_casos_comentarios_retrieve",
+                "description": "Discussão do caso (S3-02).\n\nGET lista os comentários em ordem cronológica (quem enxerga o caso).\nPOST adiciona um comentário — restrito aos participantes do caso\n(criador APS ou especialista da unidade de destino).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_casos_comentarios_create",
+                "description": "Discussão do caso (S3-02).\n\nGET lista os comentários em ordem cronológica (quem enxerga o caso).\nPOST adiciona um comentário — restrito aos participantes do caso\n(criador APS ou especialista da unidade de destino).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/casos/{id}/transicao/": {
             "post": {
                 "operationId": "api_casos_transicao_create",

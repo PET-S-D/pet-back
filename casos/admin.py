@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Caso, CasoHistorico
+from .models import Caso, CasoHistorico, Comentario
 
 
 class CasoHistoricoInline(admin.TabularInline):
@@ -52,3 +52,10 @@ class CasoHistoricoAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(Comentario)
+class ComentarioAdmin(admin.ModelAdmin):
+    list_display = ("caso", "autor", "created_at")
+    search_fields = ("caso__prontuario", "texto")
+    readonly_fields = ("created_at",)

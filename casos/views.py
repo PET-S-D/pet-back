@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Q
-from rest_framework import mixins, viewsets
+from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -8,8 +8,13 @@ from rest_framework.response import Response
 
 from .models import Caso
 from .permissions import IsAPS
-from .serializers import CasoDetailSerializer, CasoSerializer, TransicaoSerializer
-from .transitions import ESTADOS_QUE_EXIGEM_MOTIVO, pode_transicionar
+from .serializers import (
+    CasoDetailSerializer,
+    CasoSerializer,
+    ComentarioSerializer,
+    TransicaoSerializer,
+)
+from .transitions import ESTADOS_QUE_EXIGEM_MOTIVO, papel_no_caso, pode_transicionar
 
 User = get_user_model()
 
@@ -127,3 +132,26 @@ class CasoViewSet(
             .get(pk=caso.pk)
         )
         return Response(CasoDetailSerializer(caso).data)
+
+    @action(detail=True, methods=["get", "post"], url_path="comentarios")
+    def comentarios(self, request, pk=None):
+        """
+        Discussão do caso (S3-02).
+
+        GET lista os comentários em ordem cronológica (quem enxerga o caso).
+        POST adiciona um comentário — restrito aos participantes do caso
+        (criador APS ou especialista da unidade de destino).
+        """
+        caso = self.get_object()  # respeita o escopo por perfil (404 fora dele)
+
+        if request.method == "GET":
+            comentarios = caso.comentarios.select_related("autor")
+            return Response(ComentarioSerializer(comentarios, many=True).data)
+
+        if papel_no_caso(request.user, caso) is None:
+            raise PermissionDenied("Apenas os participantes do caso podem comentar.")
+
+        serializer = ComentarioSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(caso=caso, autor=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

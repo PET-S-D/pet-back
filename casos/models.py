@@ -147,3 +147,42 @@ class CasoHistorico(models.Model):
     def __str__(self):
         origem = self.estado_anterior or "∅"
         return f"Caso #{self.caso_id}: {origem} → {self.estado_novo}"
+
+
+class Comentario(models.Model):
+    """
+    Comentário de discussão em um caso (S3-02).
+
+    Registra a conversa entre a APS e o especialista ao longo do caso. Não
+    substitui o histórico de estados (CasoHistorico) — é a camada de diálogo.
+    """
+
+    caso = models.ForeignKey(
+        "casos.Caso",
+        on_delete=models.CASCADE,
+        related_name="comentarios",
+        verbose_name="Caso",
+    )
+
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="comentarios",
+        verbose_name="Autor",
+    )
+
+    texto = models.TextField(verbose_name="Texto")
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Comentado em",
+    )
+
+    class Meta:
+        verbose_name = "Comentário"
+        verbose_name_plural = "Comentários"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Comentário de {self.autor} no caso #{self.caso_id}"

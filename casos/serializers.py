@@ -3,7 +3,7 @@ from rest_framework import serializers
 from accounts.models import Unidade
 from accounts.serializers import UnidadeSerializer
 
-from .models import Caso, CasoHistorico
+from .models import Caso, CasoHistorico, Comentario
 
 
 class CasoHistoricoSerializer(serializers.ModelSerializer):
@@ -100,3 +100,19 @@ class TransicaoSerializer(serializers.Serializer):
 
     estado = serializers.ChoiceField(choices=Caso.Estado.choices)
     motivo = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class ComentarioSerializer(serializers.ModelSerializer):
+    """Comentário de discussão de um caso (S3-02)."""
+
+    autor_nome = serializers.CharField(source="autor.get_full_name", read_only=True)
+
+    class Meta:
+        model = Comentario
+        fields = ["id", "texto", "autor", "autor_nome", "created_at"]
+        read_only_fields = ["autor", "created_at"]
+
+    def validate_texto(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("O comentário não pode estar vazio.")
+        return value

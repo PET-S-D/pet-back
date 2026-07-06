@@ -600,3 +600,102 @@ class CasoTransicaoTests(APITestCase):
         self.client.force_authenticate(self.aps)
         resp = self.client.post(self._url(), {"estado": "EM_DISCUSSAO"})
         self.assertEqual(resp.status_code, 403)
+
+
+class CasoComentarioTests(APITestCase):
+    """Testes de GET/POST /api/casos/{id}/comentarios/ (S3-02)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.outra = Unidade.objects.create(
+            nome="Ambulatório Z", tipo=Unidade.Tipo.AMBULATORIO
+        )
+        cls.aps = User.objects.create_user(
+            username="apsa",
+            email="apsa@test.com",
+            password="x",
+            first_name="Ana",
+            last_name="P",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.esp_outra = User.objects.create_user(
+            username="espoutra",
+            email="espoutra@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.outra,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="gestor@test.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        cls.caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    def _url(self):
+        return f"/api/casos/{self.caso.id}/comentarios/"
+
+    def test_criador_comenta(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self._url(), {"texto": "Segue evolução."})
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["autor"], self.aps.id)
+
+    def test_especialista_comenta(self):
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self._url(), {"texto": "Sugiro conduta X."})
+        self.assertEqual(resp.status_code, 201)
+
+    def test_gestor_sem_papel_nao_comenta_403(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.post(self._url(), {"texto": "oi"})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_especialista_de_outra_unidade_404(self):
+        self.client.force_authenticate(self.esp_outra)
+        resp = self.client.post(self._url(), {"texto": "oi"})
+        self.assertEqual(resp.status_code, 404)
+
+    def test_texto_vazio_400(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self._url(), {"texto": "   "})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_anonimo_401(self):
+        resp = self.client.post(self._url(), {"texto": "oi"})
+        self.assertEqual(resp.status_code, 401)
+
+    def test_lista_comentarios_em_ordem(self):
+        self.client.force_authenticate(self.aps)
+        self.client.post(self._url(), {"texto": "primeiro"})
+        self.client.force_authenticate(self.esp)
+        self.client.post(self._url(), {"texto": "segundo"})
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        textos = [c["texto"] for c in resp.data]
+        self.assertEqual(textos, ["primeiro", "segundo"])
+
+    def test_gestor_le_comentarios(self):
+        self.client.force_authenticate(self.aps)
+        self.client.post(self._url(), {"texto": "oi"})
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.data), 1)

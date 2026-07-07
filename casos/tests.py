@@ -699,3 +699,91 @@ class CasoComentarioTests(APITestCase):
         resp = self.client.get(self._url())
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.data), 1)
+
+
+class CasoTransicaoAuditoriaTests(APITestCase):
+    """Auditoria do fluxo completo de discussão via transições (S3-08)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="apsa",
+            email="apsa@test.com",
+            password="x",
+            first_name="Ana",
+            last_name="P",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@test.com",
+            password="x",
+            first_name="Rafael",
+            last_name="M",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+
+    def setUp(self):
+        self.caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=self.ubs,
+            unidade_destino=self.caps,
+            criador=self.aps,
+        )
+
+    def _transicao(self, user, estado, motivo=""):
+        self.client.force_authenticate(user)
+        return self.client.post(
+            f"/api/casos/{self.caso.id}/transicao/",
+            {"estado": estado, "motivo": motivo},
+        )
+
+    def test_fluxo_completo_gera_trilha_de_auditoria(self):
+        # abertura já criou 1 registro
+        self.assertEqual(self.caso.historico.count(), 1)
+
+        self.assertEqual(self._transicao(self.esp, "EM_DISCUSSAO").status_code, 200)
+        self.assertEqual(
+            self._transicao(
+                self.esp, "AGUARDANDO_COMPLEMENTO", "Enviar exames."
+            ).status_code,
+            200,
+        )
+        self.assertEqual(self._transicao(self.aps, "EM_DISCUSSAO").status_code, 200)
+        self.assertEqual(self._transicao(self.esp, "ENCERRADO").status_code, 200)
+
+        historico = list(self.caso.historico.all())
+        self.assertEqual(len(historico), 5)
+
+        estados = [h.estado_novo for h in historico]
+        self.assertEqual(
+            estados,
+            [
+                Caso.Estado.ABERTO,
+                Caso.Estado.EM_DISCUSSAO,
+                Caso.Estado.AGUARDANDO_COMPLEMENTO,
+                Caso.Estado.EM_DISCUSSAO,
+                Caso.Estado.ENCERRADO,
+            ],
+        )
+        # autores: abertura pela APS, discussão/complemento/encerramento pelo ESP,
+        # e a devolução do complemento pela APS
+        autores = [h.autor for h in historico]
+        self.assertEqual(autores, [self.aps, self.esp, self.esp, self.aps, self.esp])
+        # motivo registrado apenas na solicitação de complemento
+        self.assertEqual(historico[2].motivo, "Enviar exames.")
+        self.assertEqual(historico[1].motivo, "")
+
+    def test_transicao_negada_nao_altera_auditoria(self):
+        antes = self.caso.historico.count()
+        # ABERTO -> ENCERRADO não é permitido
+        resp = self._transicao(self.esp, "ENCERRADO")
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(self.caso.historico.count(), antes)
+        self.caso.refresh_from_db()
+        self.assertEqual(self.caso.estado, Caso.Estado.ABERTO)

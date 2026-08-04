@@ -80,6 +80,15 @@ class User(AbstractUser):
         help_text="Unidade de saúde à qual o profissional está vinculado (RF03).",
     )
 
+    receber_emails = models.BooleanField(
+        default=False,
+        verbose_name="Receber e-mails de eventos críticos",
+        help_text=(
+            "Opt-in: quando marcado, o profissional recebe e-mails de eventos "
+            "críticos (caso criado e recusa/encerramento de caso) (S4-06)."
+        ),
+    )
+
     # Campo obrigatório para login via email
     USERNAME_FIELD = "email"
     # Remove email dos REQUIRED_FIELDS pois já é USERNAME_FIELD

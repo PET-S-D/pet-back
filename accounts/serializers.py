@@ -27,6 +27,7 @@ class UserSerializer(serializers.ModelSerializer):
             "is_active",
             "unidade",
             "unidade_detail",
+            "receber_emails",
             "password",
         ]
 

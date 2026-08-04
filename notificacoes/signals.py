@@ -39,13 +39,12 @@ def _payload_caso(caso, **extra):
 
 
 def _criar(destinatarios, tipo, payload, excluir_id=None):
-    Notificacao.objects.bulk_create(
-        [
-            Notificacao(destinatario=u, tipo=tipo, payload=payload)
-            for u in destinatarios
-            if u.id != excluir_id
-        ]
-    )
+    # Cria uma a uma (em vez de bulk_create) para que o post_save de cada
+    # Notificacao seja emitido — é ele que dispara o e-mail de eventos
+    # críticos (S4-06), reaproveitando esta lógica de destinatários.
+    for u in destinatarios:
+        if u.id != excluir_id:
+            Notificacao.objects.create(destinatario=u, tipo=tipo, payload=payload)
 
 
 @receiver(post_save, sender=CasoHistorico)

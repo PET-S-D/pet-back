@@ -41,7 +41,7 @@ class UserAdmin(BaseUserAdmin):
         (
             "Perfil Matrici@mente",
             {
-                "fields": ("perfil", "unidade"),
+                "fields": ("perfil", "unidade", "receber_emails"),
                 "description": (
                     "Perfil determina as permissões e o fluxo do profissional. "
                 ),

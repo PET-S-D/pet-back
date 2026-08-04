@@ -1408,6 +1408,11 @@
                         ],
                         "readOnly": true
                     },
+                    "receber_emails": {
+                        "type": "boolean",
+                        "title": "Receber e-mails de eventos críticos",
+                        "description": "Opt-in: quando marcado, o profissional recebe e-mails de eventos críticos (caso criado e recusa/encerramento de caso) (S4-06)."
+                    },
                     "password": {
                         "type": "string",
                         "writeOnly": true
@@ -1561,6 +1566,11 @@
                             }
                         ],
                         "readOnly": true
+                    },
+                    "receber_emails": {
+                        "type": "boolean",
+                        "title": "Receber e-mails de eventos críticos",
+                        "description": "Opt-in: quando marcado, o profissional recebe e-mails de eventos críticos (caso criado e recusa/encerramento de caso) (S4-06)."
                     },
                     "password": {
                         "type": "string",

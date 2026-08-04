@@ -7,3 +7,4 @@ class NotificacoesConfig(AppConfig):
 
     def ready(self):
         from . import signals  # noqa: F401
+        from . import emails  # noqa: F401

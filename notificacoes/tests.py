@@ -93,6 +93,9 @@ class NotificacaoAPITests(APITestCase):
         self.assertEqual(self.n1.payload, {"caso_id": 1})
 
 
+from django.core import mail  # noqa: E402
+from django.test import override_settings  # noqa: E402
+
 from accounts.models import Unidade  # noqa: E402
 from casos.models import Caso, Comentario  # noqa: E402
 
@@ -173,3 +176,98 @@ class NotificacaoSignalTests(APITestCase):
         destinatarios = set(n.values_list("destinatario_id", flat=True))
         self.assertEqual(destinatarios, {self.esp1.id, self.esp2.id})
         self.assertNotIn(self.aps.id, destinatarios)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class NotificacaoEmailTests(APITestCase):
+    """Envio de e-mail para eventos críticos (S4-06)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@test.com",
+            password="x",
+            first_name="Ana",
+            last_name="P",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp1 = User.objects.create_user(
+            username="esp1",
+            email="esp1@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.esp2 = User.objects.create_user(
+            username="esp2",
+            email="esp2@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+
+    def setUp(self):
+        # Opt-in: apenas os especialistas recebem e-mail nos casos positivos.
+        User.objects.filter(pk__in=[self.esp1.pk, self.esp2.pk]).update(
+            receber_emails=True
+        )
+        self.esp1.refresh_from_db()
+        self.esp2.refresh_from_db()
+        mail.outbox = []
+
+    def _novo_caso(self):
+        return Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=self.ubs,
+            unidade_destino=self.caps,
+            criador=self.aps,
+        )
+
+    def test_caso_criado_envia_email_aos_especialistas_optantes(self):
+        self._novo_caso()
+        self.assertEqual(len(mail.outbox), 2)
+        destinatarios = {addr for m in mail.outbox for addr in m.to}
+        self.assertEqual(destinatarios, {self.esp1.email, self.esp2.email})
+        # Corpo HTML alternativo presente com a identidade visual.
+        alternativas = mail.outbox[0].alternatives
+        self.assertEqual(alternativas[0][1], "text/html")
+        self.assertIn("Matrici@mente", alternativas[0][0])
+
+    def test_nao_envia_email_quando_opt_out(self):
+        User.objects.filter(pk__in=[self.esp1.pk, self.esp2.pk]).update(
+            receber_emails=False
+        )
+        self._novo_caso()
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_comentario_nao_envia_email(self):
+        caso = self._novo_caso()
+        mail.outbox = []
+        Comentario.objects.create(caso=caso, autor=self.aps, texto="Segue evolução.")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_transicao_recusado_envia_email(self):
+        caso = self._novo_caso()
+        mail.outbox = []
+        caso._autor = self.esp1
+        caso._motivo = "Fora do escopo da unidade."
+        caso.estado = Caso.Estado.RECUSADO
+        caso.save()
+        # esp1 é o autor (não recebe); esp2 é especialista optante e recebe.
+        destinatarios = {addr for m in mail.outbox for addr in m.to}
+        self.assertIn(self.esp2.email, destinatarios)
+        self.assertNotIn(self.esp1.email, destinatarios)
+
+    def test_transicao_em_discussao_nao_e_critica(self):
+        caso = self._novo_caso()
+        mail.outbox = []
+        caso._autor = self.esp1
+        caso.estado = Caso.Estado.EM_DISCUSSAO
+        caso.save()
+        # EM_DISCUSSAO não é estado crítico → nenhum e-mail.
+        self.assertEqual(len(mail.outbox), 0)

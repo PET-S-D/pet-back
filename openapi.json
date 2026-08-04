@@ -718,6 +718,143 @@
                     }
                 }
             }
+        },
+        "/api/notificacoes/": {
+            "get": {
+                "operationId": "api_notificacoes_list",
+                "description": "Notificações do usuário autenticado (S4-01).\n\n- `GET /api/notificacoes/` — lista as próprias notificações (paginado,\n  mais recentes primeiro). Filtro opcional `?lida=false`.\n- `PATCH /api/notificacoes/{id}/` — marca como lida.\n- `POST /api/notificacoes/marcar-todas-lidas/` — marca todas como lidas.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Um número de página dentro do conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedNotificacaoList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/notificacoes/{id}/": {
+            "patch": {
+                "operationId": "api_notificacoes_partial_update",
+                "description": "Notificações do usuário autenticado (S4-01).\n\n- `GET /api/notificacoes/` — lista as próprias notificações (paginado,\n  mais recentes primeiro). Filtro opcional `?lida=false`.\n- `PATCH /api/notificacoes/{id}/` — marca como lida.\n- `POST /api/notificacoes/marcar-todas-lidas/` — marca todas como lidas.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedNotificacao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedNotificacao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedNotificacao"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Notificacao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/notificacoes/marcar-todas-lidas/": {
+            "post": {
+                "operationId": "api_notificacoes_marcar_todas_lidas_create",
+                "description": "Notificações do usuário autenticado (S4-01).\n\n- `GET /api/notificacoes/` — lista as próprias notificações (paginado,\n  mais recentes primeiro). Filtro opcional `?lida=false`.\n- `PATCH /api/notificacoes/{id}/` — marca como lida.\n- `POST /api/notificacoes/marcar-todas-lidas/` — marca todas como lidas.",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Notificacao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Notificacao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Notificacao"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Notificacao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -1000,6 +1137,58 @@
                 "type": "string",
                 "description": "* `ABERTO` - Aberto\n* `EM_DISCUSSAO` - Em discussão\n* `AGUARDANDO_REUNIAO` - Aguardando reunião\n* `AGUARDANDO_COMPLEMENTO` - Aguardando complemento\n* `ENCERRADO` - Encerrado\n* `RECUSADO` - Recusado"
             },
+            "Notificacao": {
+                "type": "object",
+                "description": "Serializer de notificação. Só `lida` é editável (marcar como lida).",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "tipo": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificacaoTipoEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "tipo_display": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "payload": {
+                        "readOnly": true,
+                        "title": "Dados",
+                        "description": "Dados para a UI montar a mensagem e o link (ex.: caso_id)."
+                    },
+                    "lida": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criada em"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "id",
+                    "payload",
+                    "tipo",
+                    "tipo_display"
+                ]
+            },
+            "NotificacaoTipoEnum": {
+                "enum": [
+                    "CASO_CRIADO",
+                    "TRANSICAO",
+                    "COMENTARIO"
+                ],
+                "type": "string",
+                "description": "* `CASO_CRIADO` - Caso criado\n* `TRANSICAO` - Mudança de estado\n* `COMENTARIO` - Novo comentário"
+            },
             "PaginatedCasoList": {
                 "type": "object",
                 "required": [
@@ -1027,6 +1216,37 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Caso"
+                        }
+                    }
+                }
+            },
+            "PaginatedNotificacaoList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Notificacao"
                         }
                     }
                 }
@@ -1090,6 +1310,42 @@
                         "items": {
                             "$ref": "#/components/schemas/User"
                         }
+                    }
+                }
+            },
+            "PatchedNotificacao": {
+                "type": "object",
+                "description": "Serializer de notificação. Só `lida` é editável (marcar como lida).",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "tipo": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificacaoTipoEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "tipo_display": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "payload": {
+                        "readOnly": true,
+                        "title": "Dados",
+                        "description": "Dados para a UI montar a mensagem e o link (ex.: caso_id)."
+                    },
+                    "lida": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criada em"
                     }
                 }
             },
@@ -1168,15 +1424,6 @@
                 "type": "string",
                 "description": "* `APS` - Profissional APS\n* `ESPECIALIZADO` - Profissional Especializado\n* `GESTOR` - Gestor / Supervisor\n* `ADMIN` - Administrador do Sistema"
             },
-            "TipoEnum": {
-                "enum": [
-                    "APS",
-                    "CAPS",
-                    "AMBULATORIO"
-                ],
-                "type": "string",
-                "description": "* `APS` - Atenção Primária à Saúde\n* `CAPS` - Centro de Atenção Psicossocial\n* `AMBULATORIO` - Ambulatório"
-            },
             "TokenObtainPair": {
                 "type": "object",
                 "properties": {
@@ -1233,7 +1480,7 @@
                         "maxLength": 200
                     },
                     "tipo": {
-                        "$ref": "#/components/schemas/TipoEnum"
+                        "$ref": "#/components/schemas/UnidadeTipoEnum"
                     },
                     "municipio": {
                         "type": "string",
@@ -1246,6 +1493,15 @@
                     "nome",
                     "tipo"
                 ]
+            },
+            "UnidadeTipoEnum": {
+                "enum": [
+                    "APS",
+                    "CAPS",
+                    "AMBULATORIO"
+                ],
+                "type": "string",
+                "description": "* `APS` - Atenção Primária à Saúde\n* `CAPS` - Centro de Atenção Psicossocial\n* `AMBULATORIO` - Ambulatório"
             },
             "User": {
                 "type": "object",

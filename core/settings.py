@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     # Internos
     "accounts",
     "casos",
+    "notificacoes",
 ]
 
 MIDDLEWARE = [

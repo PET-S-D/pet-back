@@ -177,6 +177,52 @@ class NotificacaoSignalTests(APITestCase):
         self.assertEqual(destinatarios, {self.esp1.id, self.esp2.id})
         self.assertNotIn(self.aps.id, destinatarios)
 
+    def test_transicao_pelo_criador_notifica_especialistas(self):
+        """APS respondendo complemento notifica os especialistas, não a si mesma."""
+        caso = self._novo_caso()
+        # Especialista leva o caso até AGUARDANDO_COMPLEMENTO.
+        caso._autor = self.esp1
+        caso.estado = Caso.Estado.EM_DISCUSSAO
+        caso.save()
+        caso._autor = self.esp1
+        caso.estado = Caso.Estado.AGUARDANDO_COMPLEMENTO
+        caso.save()
+        Notificacao.objects.all().delete()
+        # A APS criadora responde, devolvendo o caso para discussão.
+        caso._autor = self.aps
+        caso.estado = Caso.Estado.EM_DISCUSSAO
+        caso.save()
+        n = Notificacao.objects.filter(tipo=Notificacao.Tipo.TRANSICAO)
+        destinatarios = set(n.values_list("destinatario_id", flat=True))
+        self.assertEqual(destinatarios, {self.esp1.id, self.esp2.id})
+        self.assertNotIn(self.aps.id, destinatarios)
+
+    def test_marcar_lida_nao_afeta_outra_notificacao(self):
+        """Marcar uma notificação como lida não altera a contagem de outra."""
+        self._novo_caso()  # gera notificação para esp1 e esp2
+        n_esp1 = Notificacao.objects.filter(destinatario=self.esp1).first()
+        n_esp2 = Notificacao.objects.filter(destinatario=self.esp2).first()
+        n_esp1.lida = True
+        n_esp1.save()
+        n_esp2.refresh_from_db()
+        self.assertFalse(n_esp2.lida)
+        self.assertEqual(
+            Notificacao.objects.filter(destinatario=self.esp2, lida=False).count(),
+            1,
+        )
+
+    def test_transicao_guarda_estado_no_payload(self):
+        """A notificação gerada por transição guarda o estado novo no payload."""
+        caso = self._novo_caso()
+        Notificacao.objects.all().delete()
+        caso._autor = self.esp1
+        caso.estado = Caso.Estado.EM_DISCUSSAO
+        caso.save()
+        n = Notificacao.objects.filter(tipo=Notificacao.Tipo.TRANSICAO).first()
+        self.assertIsNotNone(n)
+        self.assertEqual(n.payload["estado"], Caso.Estado.EM_DISCUSSAO)
+        self.assertEqual(n.payload["caso_id"], caso.id)
+
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
 class NotificacaoEmailTests(APITestCase):

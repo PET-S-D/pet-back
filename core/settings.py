@@ -25,6 +25,8 @@ ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="localhost,127.0.0.1", cast=Csv(
 # ===========================================================================
 
 INSTALLED_APPS = [
+    # daphne deve vir antes de staticfiles para servir o ASGI no runserver.
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -32,6 +34,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     # Terceiros
+    "channels",
     "rest_framework",
     "rest_framework_simplejwt",
     "drf_spectacular",
@@ -71,6 +74,7 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "core.wsgi.application"
+ASGI_APPLICATION = "core.asgi.application"
 
 
 # ===========================================================================
@@ -176,6 +180,22 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
+
+
+# ===========================================================================
+# CHANNELS / WEBSOCKET (S5-03)
+# ===========================================================================
+
+# Camada de canais em Redis (broadcast entre conexões/processos). Em teste,
+# use o override para InMemoryChannelLayer (não exige Redis).
+REDIS_URL = config("REDIS_URL", default="redis://localhost:6379/0")
+
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {"hosts": [REDIS_URL]},
+    }
+}
 
 
 # ===========================================================================

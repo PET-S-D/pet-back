@@ -7,6 +7,9 @@ django-cors-headers==4.9.0
 djangorestframework==3.17.1
 djangorestframework_simplejwt==5.5.1
 drf-spectacular==0.28.0
+channels==4.1.0
+channels-redis==4.2.0
+daphne==4.2.3
 mypy_extensions==1.1.0
 packaging==26.2
 pathspec==1.1.1

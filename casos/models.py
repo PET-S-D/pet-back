@@ -186,3 +186,47 @@ class Comentario(models.Model):
 
     def __str__(self):
         return f"Comentário de {self.autor} no caso #{self.caso_id}"
+
+
+class Mensagem(models.Model):
+    """
+    Mensagem de chat vinculada a um caso (S5-01).
+
+    Diferente do Comentario (registro de discussão assíncrona), a Mensagem é a
+    conversa em tempo real entre os participantes do caso. `lida_por` registra
+    quem já visualizou cada mensagem, para o indicador de não lidas.
+    """
+
+    caso = models.ForeignKey(
+        "casos.Caso",
+        on_delete=models.CASCADE,
+        related_name="mensagens",
+        verbose_name="Caso",
+    )
+
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="mensagens",
+        verbose_name="Autor",
+    )
+
+    texto = models.TextField(verbose_name="Texto")
+
+    lida_por = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="mensagens_lidas",
+        verbose_name="Lida por",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Enviada em")
+
+    class Meta:
+        verbose_name = "Mensagem"
+        verbose_name_plural = "Mensagens"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Mensagem de {self.autor} no caso #{self.caso_id}"

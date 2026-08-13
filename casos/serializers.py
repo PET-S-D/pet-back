@@ -3,7 +3,7 @@ from rest_framework import serializers
 from accounts.models import Unidade
 from accounts.serializers import UnidadeSerializer
 
-from .models import Caso, CasoHistorico, Comentario
+from .models import Caso, CasoHistorico, Comentario, Mensagem
 
 
 class CasoHistoricoSerializer(serializers.ModelSerializer):
@@ -115,4 +115,28 @@ class ComentarioSerializer(serializers.ModelSerializer):
     def validate_texto(self, value):
         if not value.strip():
             raise serializers.ValidationError("O comentário não pode estar vazio.")
+        return value
+
+
+class MensagemSerializer(serializers.ModelSerializer):
+    """Mensagem de chat de um caso (S5-01)."""
+
+    autor_nome = serializers.CharField(source="autor.get_full_name", read_only=True)
+    lida_por = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+
+    class Meta:
+        model = Mensagem
+        fields = [
+            "id",
+            "texto",
+            "autor",
+            "autor_nome",
+            "lida_por",
+            "created_at",
+        ]
+        read_only_fields = ["autor", "lida_por", "created_at"]
+
+    def validate_texto(self, value):
+        if not value.strip():
+            raise serializers.ValidationError("A mensagem não pode estar vazia.")
         return value

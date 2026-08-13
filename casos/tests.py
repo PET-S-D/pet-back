@@ -787,3 +787,105 @@ class CasoTransicaoAuditoriaTests(APITestCase):
         self.assertEqual(self.caso.historico.count(), antes)
         self.caso.refresh_from_db()
         self.assertEqual(self.caso.estado, Caso.Estado.ABERTO)
+
+
+class CasoMensagemTests(APITestCase):
+    """Testes de GET/POST /api/casos/{id}/mensagens/ (S5-01)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.outra = Unidade.objects.create(
+            nome="Ambulatório Z", tipo=Unidade.Tipo.AMBULATORIO
+        )
+        cls.aps = User.objects.create_user(
+            username="apsa",
+            email="apsa@test.com",
+            password="x",
+            first_name="Ana",
+            last_name="P",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.esp_outra = User.objects.create_user(
+            username="espoutra",
+            email="espoutra@test.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.outra,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="gestor@test.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        cls.caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    def _url(self):
+        return f"/api/casos/{self.caso.id}/mensagens/"
+
+    def test_participante_envia_mensagem(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self._url(), {"texto": "Olá, tudo bem?"})
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["autor"], self.aps.id)
+
+    def test_autor_ja_marcado_como_lida(self):
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self._url(), {"texto": "Bom dia."})
+        self.assertIn(self.esp.id, resp.data["lida_por"])
+
+    def test_nao_participante_403(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 403)
+
+    def test_fora_de_escopo_404(self):
+        self.client.force_authenticate(self.esp_outra)
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 404)
+
+    def test_texto_vazio_400(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self._url(), {"texto": "   "})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_anonimo_401(self):
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 401)
+
+    def test_lista_em_ordem_cronologica(self):
+        self.client.force_authenticate(self.aps)
+        self.client.post(self._url(), {"texto": "primeira"})
+        self.client.force_authenticate(self.esp)
+        self.client.post(self._url(), {"texto": "segunda"})
+        resp = self.client.get(self._url())
+        self.assertEqual([m["texto"] for m in resp.data], ["primeira", "segunda"])
+
+    def test_marcar_lidas(self):
+        # aps envia 2 mensagens; esp marca como lidas
+        self.client.force_authenticate(self.aps)
+        self.client.post(self._url(), {"texto": "m1"})
+        self.client.post(self._url(), {"texto": "m2"})
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(f"{self._url()}marcar-lidas/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["marcadas"], 2)
+        # segunda chamada nao marca nada (ja lidas)
+        resp2 = self.client.post(f"{self._url()}marcar-lidas/")
+        self.assertEqual(resp2.data["marcadas"], 0)

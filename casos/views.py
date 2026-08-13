@@ -12,6 +12,7 @@ from .serializers import (
     CasoDetailSerializer,
     CasoSerializer,
     ComentarioSerializer,
+    MensagemSerializer,
     TransicaoSerializer,
 )
 from .transitions import ESTADOS_QUE_EXIGEM_MOTIVO, papel_no_caso, pode_transicionar
@@ -155,3 +156,47 @@ class CasoViewSet(
         serializer.is_valid(raise_exception=True)
         serializer.save(caso=caso, autor=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get", "post"], url_path="mensagens")
+    def mensagens(self, request, pk=None):
+        """
+        Chat do caso (S5-01).
+
+        GET lista as mensagens em ordem cronológica; POST envia uma mensagem.
+        Restrito aos participantes do caso (criador APS ou especialista do
+        destino) — quem não participa recebe 403.
+        """
+        caso = self.get_object()  # respeita o escopo por perfil (404 fora dele)
+
+        if papel_no_caso(request.user, caso) is None:
+            raise PermissionDenied(
+                "Apenas os participantes do caso podem acessar o chat."
+            )
+
+        if request.method == "GET":
+            mensagens = caso.mensagens.select_related("autor").prefetch_related(
+                "lida_por"
+            )
+            return Response(MensagemSerializer(mensagens, many=True).data)
+
+        serializer = MensagemSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        mensagem = serializer.save(caso=caso, autor=request.user)
+        # O autor já leu a própria mensagem.
+        mensagem.lida_por.add(request.user)
+        return Response(
+            MensagemSerializer(mensagem).data, status=status.HTTP_201_CREATED
+        )
+
+    @action(detail=True, methods=["post"], url_path="mensagens/marcar-lidas")
+    def marcar_mensagens_lidas(self, request, pk=None):
+        """Marca como lidas (pelo usuário atual) todas as mensagens do caso."""
+        caso = self.get_object()
+        if papel_no_caso(request.user, caso) is None:
+            raise PermissionDenied(
+                "Apenas os participantes do caso podem acessar o chat."
+            )
+        nao_lidas = list(caso.mensagens.exclude(lida_por=request.user))
+        for mensagem in nao_lidas:
+            mensagem.lida_por.add(request.user)
+        return Response({"marcadas": len(nao_lidas)})

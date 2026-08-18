@@ -200,6 +200,31 @@ CHANNEL_LAYERS = {
 
 
 # ===========================================================================
+# CELERY / LEMBRETES (S6-06 / S6-07)
+# ===========================================================================
+
+CELERY_BROKER_URL = config("CELERY_BROKER_URL", default="redis://localhost:6379/1")
+CELERY_RESULT_BACKEND = config(
+    "CELERY_RESULT_BACKEND", default="redis://localhost:6379/1"
+)
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = TIME_ZONE
+
+# Em teste (e onde não há worker), roda as tarefas de forma síncrona.
+CELERY_TASK_ALWAYS_EAGER = config("CELERY_TASK_ALWAYS_EAGER", default=False, cast=bool)
+
+# Beat: verifica lembretes de reunião a cada 5 minutos.
+CELERY_BEAT_SCHEDULE = {
+    "verificar-lembretes-reuniao": {
+        "task": "agendamento.tasks.verificar_lembretes",
+        "schedule": 300.0,
+    }
+}
+
+
+# ===========================================================================
 # E-MAIL (S4-06)
 # ===========================================================================
 

@@ -15,6 +15,7 @@ class Notificacao(models.Model):
         CASO_CRIADO = "CASO_CRIADO", "Caso criado"
         TRANSICAO = "TRANSICAO", "Mudança de estado"
         COMENTARIO = "COMENTARIO", "Novo comentário"
+        LEMBRETE_REUNIAO = "LEMBRETE_REUNIAO", "Lembrete de reunião"
 
     destinatario = models.ForeignKey(
         settings.AUTH_USER_MODEL,

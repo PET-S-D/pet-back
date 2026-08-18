@@ -1584,10 +1584,11 @@
                 "enum": [
                     "CASO_CRIADO",
                     "TRANSICAO",
-                    "COMENTARIO"
+                    "COMENTARIO",
+                    "LEMBRETE_REUNIAO"
                 ],
                 "type": "string",
-                "description": "* `CASO_CRIADO` - Caso criado\n* `TRANSICAO` - Mudança de estado\n* `COMENTARIO` - Novo comentário"
+                "description": "* `CASO_CRIADO` - Caso criado\n* `TRANSICAO` - Mudança de estado\n* `COMENTARIO` - Novo comentário\n* `LEMBRETE_REUNIAO` - Lembrete de reunião"
             },
             "PaginatedCasoList": {
                 "type": "object",

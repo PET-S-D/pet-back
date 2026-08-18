@@ -257,3 +257,93 @@ class ReuniaoParticipantesAutoTests(APITestCase):
         reuniao = Reuniao.objects.get(pk=resp.data["id"])
         ids = set(reuniao.participantes.values_list("id", flat=True))
         self.assertEqual(ids, {self.aps.id, self.esp.id})
+
+
+from django.core import mail  # noqa: E402
+from django.test import override_settings  # noqa: E402
+
+from agendamento.tasks import verificar_lembretes  # noqa: E402
+from notificacoes.models import Notificacao  # noqa: E402
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class LembreteTaskTests(APITestCase):
+    """Tarefa de lembrete de reunião (S6-06 / S6-08)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            first_name="Ana",
+            last_name="P",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+            receber_emails=True,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@t.com",
+            password="x",
+            first_name="Rafa",
+            last_name="M",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    def _reuniao(self, horas):
+        r = Reuniao.objects.create(
+            caso=self.caso,
+            data_hora=timezone.now() + timedelta(hours=horas),
+            duracao_minutos=30,
+            criado_por=self.aps,
+        )
+        r.participantes.add(self.aps, self.esp)
+        return r
+
+    def test_lembrete_24h_gera_notificacao_e_email(self):
+        r = self._reuniao(horas=20)  # dentro da janela de 24h
+        verificar_lembretes()
+        # notificacao para os 2 participantes
+        n = Notificacao.objects.filter(tipo=Notificacao.Tipo.LEMBRETE_REUNIAO)
+        self.assertEqual(n.count(), 2)
+        # email apenas para quem opta (aps)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("aps@t.com", mail.outbox[0].to)
+        r.refresh_from_db()
+        self.assertTrue(r.lembrete_24h_enviado)
+
+    def test_nao_repete_lembrete(self):
+        self._reuniao(horas=20)
+        verificar_lembretes()
+        Notificacao.objects.all().delete()
+        mail.outbox.clear()
+        verificar_lembretes()  # segunda passada
+        self.assertEqual(Notificacao.objects.count(), 0)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_reuniao_distante_nao_gera_lembrete_24h(self):
+        self._reuniao(horas=40)  # fora da janela de 24h
+        verificar_lembretes()
+        self.assertEqual(
+            Notificacao.objects.filter(tipo=Notificacao.Tipo.LEMBRETE_REUNIAO).count(),
+            0,
+        )
+
+    def test_lembrete_1h(self):
+        r = self._reuniao(horas=0.5)  # dentro de 1h
+        verificar_lembretes()
+        r.refresh_from_db()
+        self.assertTrue(r.lembrete_1h_enviado)
+        # tambem entrou na janela de 24h
+        self.assertTrue(r.lembrete_24h_enviado)

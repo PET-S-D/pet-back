@@ -129,3 +129,79 @@ class ReuniaoAPITests(APITestCase):
         self.assertEqual(resp.status_code, 201)
         reuniao = Reuniao.objects.get(pk=resp.data["id"])
         self.assertIn(self.aps, reuniao.participantes.all())
+
+
+class ReuniaoTransicaoTests(APITestCase):
+    """Ao agendar, o caso vai para AGUARDANDO_REUNIAO (S6-02)."""
+
+    URL = "/api/reunioes/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            first_name="Ana",
+            last_name="P",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@t.com",
+            password="x",
+            first_name="Rafa",
+            last_name="M",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+
+    def _caso(self, estado=None):
+        caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=self.ubs,
+            unidade_destino=self.caps,
+            criador=self.aps,
+        )
+        if estado:
+            caso._autor = self.esp
+            caso.estado = estado
+            caso.save()
+        return caso
+
+    def _payload(self, caso):
+        return dict(
+            caso=caso.id,
+            data_hora=(timezone.now() + timedelta(days=1)).isoformat(),
+            duracao_minutos=30,
+            participantes=[self.aps.id, self.esp.id],
+        )
+
+    def test_agendar_em_discussao_vai_para_aguardando_reuniao(self):
+        caso = self._caso(estado=Caso.Estado.EM_DISCUSSAO)
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self.URL, self._payload(caso), format="json")
+        self.assertEqual(resp.status_code, 201)
+        caso.refresh_from_db()
+        self.assertEqual(caso.estado, Caso.Estado.AGUARDANDO_REUNIAO)
+
+    def test_transicao_e_auditada(self):
+        caso = self._caso(estado=Caso.Estado.EM_DISCUSSAO)
+        self.client.force_authenticate(self.esp)
+        self.client.post(self.URL, self._payload(caso), format="json")
+        h = caso.historico.last()
+        self.assertEqual(h.estado_novo, Caso.Estado.AGUARDANDO_REUNIAO)
+        self.assertEqual(h.autor, self.esp)
+        self.assertIn("Reunião agendada", h.motivo)
+
+    def test_agendar_em_aberto_nao_muda_estado(self):
+        caso = self._caso()  # ABERTO
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self.URL, self._payload(caso), format="json")
+        self.assertEqual(resp.status_code, 201)
+        caso.refresh_from_db()
+        self.assertEqual(caso.estado, Caso.Estado.ABERTO)

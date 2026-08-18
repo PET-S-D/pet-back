@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from casos.models import Caso
 from casos.transitions import papel_no_caso
 
+from . import google_sync
 from .models import Reuniao
 from .serializers import ReuniaoSerializer, participantes_do_caso
 
@@ -60,3 +61,16 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
             caso._motivo = f"Reunião agendada para {reuniao.data_hora:%d/%m/%Y %H:%M}."
             caso.estado = Caso.Estado.AGUARDANDO_REUNIAO
             caso.save()
+
+        # S7: cria o evento no Google Calendar (best-effort).
+        google_sync.sincronizar_criacao(reuniao, self.request.user)
+
+    def perform_update(self, serializer):
+        reuniao = serializer.save()
+        google_sync.sincronizar_atualizacao(reuniao, self.request.user)
+
+    def perform_destroy(self, instance):
+        event_id = instance.google_event_id
+        usuario = self.request.user
+        instance.delete()
+        google_sync.sincronizar_cancelamento(event_id, usuario)

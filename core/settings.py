@@ -225,6 +225,23 @@ CELERY_BEAT_SCHEDULE = {
 
 
 # ===========================================================================
+# GOOGLE CALENDAR (S7)
+# ===========================================================================
+
+GOOGLE_CLIENT_ID = config("GOOGLE_CLIENT_ID", default="")
+GOOGLE_CLIENT_SECRET = config("GOOGLE_CLIENT_SECRET", default="")
+GOOGLE_OAUTH_REDIRECT_URI = config(
+    "GOOGLE_OAUTH_REDIRECT_URI",
+    default="http://localhost:5173/google/callback",
+)
+GOOGLE_CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.events"]
+
+# A integração só é oferecida quando as credenciais estão configuradas;
+# caso contrário, degrada graciosamente (reunião segue com link manual).
+GOOGLE_CALENDAR_ENABLED = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+
+
+# ===========================================================================
 # E-MAIL (S4-06)
 # ===========================================================================
 

@@ -44,6 +44,13 @@ class Reuniao(models.Model):
         verbose_name="Criado por",
     )
 
+    lembrete_24h_enviado = models.BooleanField(
+        default=False, verbose_name="Lembrete de 24h enviado"
+    )
+    lembrete_1h_enviado = models.BooleanField(
+        default=False, verbose_name="Lembrete de 1h enviado"
+    )
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Criada em")
 
     class Meta:

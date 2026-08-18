@@ -52,3 +52,26 @@ Para habilitar a verificação automática na sua máquina, ative seu ambiente v
 ```bash
 pip install pre-commit
 pre-commit install
+## ⏰ Tarefas assíncronas (Celery + Redis)
+
+Os lembretes de reunião (24h e 1h antes) rodam via **Celery**, usando o
+**Redis** como broker. O `docker-compose` já sobe um **worker** e o **beat**
+(agendador):
+
+```bash
+docker compose up celery-worker celery-beat
+```
+
+Para rodar localmente (fora do Docker), com o Redis no ar:
+
+```bash
+# worker
+celery -A core worker -l info
+# agendador (beat)
+celery -A core beat -l info
+```
+
+Configuração via env: `CELERY_BROKER_URL` (padrão `redis://localhost:6379/1`).
+Em testes, `CELERY_TASK_ALWAYS_EAGER=True` executa as tarefas de forma síncrona.
+A tarefa periódica `agendamento.tasks.verificar_lembretes` roda a cada 5 minutos
+(ver `CELERY_BEAT_SCHEDULE`).

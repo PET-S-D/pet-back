@@ -25,6 +25,27 @@ services:
     env_file: .env
     depends_on:
       - db
+      - redis
+
+  celery-worker:
+    build: .
+    command: celery -A core worker -l info
+    volumes:
+      - .:/app
+    env_file: .env
+    depends_on:
+      - db
+      - redis
+
+  celery-beat:
+    build: .
+    command: celery -A core beat -l info
+    volumes:
+      - .:/app
+    env_file: .env
+    depends_on:
+      - db
+      - redis
 
 volumes:
   postgres_data:

@@ -2,6 +2,7 @@ from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 
+from casos.models import Caso
 from casos.transitions import papel_no_caso
 
 from .models import Reuniao
@@ -49,3 +50,11 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
         reuniao = serializer.save(criado_por=self.request.user)
         # Garante que quem agenda participa (e enxerga) a reunião.
         reuniao.participantes.add(self.request.user)
+
+        # S6-02: agendar move o caso para AGUARDANDO_REUNIAO (auditado).
+        caso = reuniao.caso
+        if caso.estado == Caso.Estado.EM_DISCUSSAO:
+            caso._autor = self.request.user
+            caso._motivo = f"Reunião agendada para {reuniao.data_hora:%d/%m/%Y %H:%M}."
+            caso.estado = Caso.Estado.AGUARDANDO_REUNIAO
+            caso.save()

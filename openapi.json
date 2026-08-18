@@ -1004,6 +1004,257 @@
                     }
                 }
             }
+        },
+        "/api/reunioes/": {
+            "get": {
+                "operationId": "api_reunioes_list",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Um número de página dentro do conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedReuniaoList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_reunioes_create",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reuniao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/reunioes/{id}/": {
+            "get": {
+                "operationId": "api_reunioes_retrieve",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reuniao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "api_reunioes_update",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reuniao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "api_reunioes_partial_update",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedReuniao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedReuniao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedReuniao"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reuniao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "api_reunioes_destroy",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -1400,6 +1651,37 @@
                     }
                 }
             },
+            "PaginatedReuniaoList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Reuniao"
+                        }
+                    }
+                }
+            },
             "PaginatedUnidadeList": {
                 "type": "object",
                 "required": [
@@ -1462,6 +1744,25 @@
                     }
                 }
             },
+            "ParticipanteResumo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "nome": {
+                        "type": "string"
+                    },
+                    "perfil": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "nome",
+                    "perfil"
+                ]
+            },
             "PatchedNotificacao": {
                 "type": "object",
                 "description": "Serializer de notificação. Só `lida` é editável (marcar como lida).",
@@ -1489,6 +1790,75 @@
                     },
                     "lida": {
                         "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criada em"
+                    }
+                }
+            },
+            "PatchedReuniao": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "caso": {
+                        "type": "integer"
+                    },
+                    "caso_prontuario": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "data_hora": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Data e hora"
+                    },
+                    "duracao_minutos": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "title": "Duração (min)"
+                    },
+                    "fim": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "link": {
+                        "type": "string",
+                        "format": "uri",
+                        "title": "Link da reunião",
+                        "maxLength": 200
+                    },
+                    "pauta": {
+                        "type": "string"
+                    },
+                    "participantes": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "participantes_detail": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ParticipanteResumo"
+                        },
+                        "readOnly": true
+                    },
+                    "criado_por": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "criado_por_nome": {
+                        "type": "string",
+                        "readOnly": true
                     },
                     "created_at": {
                         "type": "string",
@@ -1577,6 +1947,87 @@
                 ],
                 "type": "string",
                 "description": "* `APS` - Profissional APS\n* `ESPECIALIZADO` - Profissional Especializado\n* `GESTOR` - Gestor / Supervisor\n* `ADMIN` - Administrador do Sistema"
+            },
+            "Reuniao": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "caso": {
+                        "type": "integer"
+                    },
+                    "caso_prontuario": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "data_hora": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Data e hora"
+                    },
+                    "duracao_minutos": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "title": "Duração (min)"
+                    },
+                    "fim": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "link": {
+                        "type": "string",
+                        "format": "uri",
+                        "title": "Link da reunião",
+                        "maxLength": 200
+                    },
+                    "pauta": {
+                        "type": "string"
+                    },
+                    "participantes": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "participantes_detail": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ParticipanteResumo"
+                        },
+                        "readOnly": true
+                    },
+                    "criado_por": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "criado_por_nome": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criada em"
+                    }
+                },
+                "required": [
+                    "caso",
+                    "caso_prontuario",
+                    "created_at",
+                    "criado_por",
+                    "criado_por_nome",
+                    "data_hora",
+                    "fim",
+                    "id",
+                    "participantes",
+                    "participantes_detail"
+                ]
             },
             "TokenObtainPair": {
                 "type": "object",

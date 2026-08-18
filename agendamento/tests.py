@@ -205,3 +205,55 @@ class ReuniaoTransicaoTests(APITestCase):
         self.assertEqual(resp.status_code, 201)
         caso.refresh_from_db()
         self.assertEqual(caso.estado, Caso.Estado.ABERTO)
+
+
+class ReuniaoParticipantesAutoTests(APITestCase):
+    """Participantes vêm do caso quando não informados (S6-04 enablement)."""
+
+    URL = "/api/reunioes/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            first_name="Ana",
+            last_name="P",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@t.com",
+            password="x",
+            first_name="Rafa",
+            last_name="M",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    def test_agendar_sem_participantes_usa_time_do_caso(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(
+            self.URL,
+            {
+                "caso": self.caso.id,
+                "data_hora": (timezone.now() + timedelta(days=1)).isoformat(),
+                "duracao_minutos": 30,
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201)
+        reuniao = Reuniao.objects.get(pk=resp.data["id"])
+        ids = set(reuniao.participantes.values_list("id", flat=True))
+        self.assertEqual(ids, {self.aps.id, self.esp.id})

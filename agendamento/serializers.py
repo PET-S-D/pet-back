@@ -1,8 +1,20 @@
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
+from django.db.models import Q
 from rest_framework import serializers
 
 from .models import Reuniao
+
+User = get_user_model()
+
+
+def participantes_do_caso(caso):
+    """Criador (APS) + especialistas da unidade de destino do caso."""
+    return User.objects.filter(
+        Q(pk=caso.criador_id)
+        | Q(perfil=User.Perfil.ESPECIALIZADO, unidade=caso.unidade_destino_id)
+    )
 
 
 class ParticipanteResumoSerializer(serializers.Serializer):
@@ -39,6 +51,8 @@ class ReuniaoSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["criado_por", "created_at"]
+        # Se não vierem participantes, a view usa os participantes do caso.
+        extra_kwargs = {"participantes": {"required": False}}
 
     def validate(self, attrs):
         """Impede conflito de horário para qualquer participante (RF)."""
@@ -47,8 +61,14 @@ class ReuniaoSerializer(serializers.ModelSerializer):
             self.instance, "duracao_minutos", 30
         )
         participantes = attrs.get("participantes")
-        if participantes is None and self.instance:
+        if not participantes and self.instance:
             participantes = list(self.instance.participantes.all())
+        # Na criação sem participantes explícitos, usa os do caso (para checar
+        # conflito com a mesma lista que a view irá gravar).
+        if not participantes:
+            caso = attrs.get("caso")
+            if caso is not None:
+                participantes = list(participantes_do_caso(caso))
 
         if not data_hora or not participantes:
             return attrs

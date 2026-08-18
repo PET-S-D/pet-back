@@ -6,7 +6,7 @@ from casos.models import Caso
 from casos.transitions import papel_no_caso
 
 from .models import Reuniao
-from .serializers import ReuniaoSerializer
+from .serializers import ReuniaoSerializer, participantes_do_caso
 
 
 class ReuniaoViewSet(viewsets.ModelViewSet):
@@ -48,7 +48,9 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
                 "Apenas participantes do caso podem agendar reuniões."
             )
         reuniao = serializer.save(criado_por=self.request.user)
-        # Garante que quem agenda participa (e enxerga) a reunião.
+        # Participantes = time do caso (criador + especialistas do destino) +
+        # quem agendou. Se o cliente enviou participantes, eles são mantidos.
+        reuniao.participantes.add(*participantes_do_caso(caso))
         reuniao.participantes.add(self.request.user)
 
         # S6-02: agendar move o caso para AGUARDANDO_REUNIAO (auditado).

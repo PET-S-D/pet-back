@@ -51,6 +51,12 @@ class Reuniao(models.Model):
         default=False, verbose_name="Lembrete de 1h enviado"
     )
 
+    google_event_id = models.CharField(
+        max_length=1024,
+        blank=True,
+        verbose_name="ID do evento no Google Calendar",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Criada em")
 
     class Meta:
@@ -64,3 +70,39 @@ class Reuniao(models.Model):
     @property
     def fim(self):
         return self.data_hora + timedelta(minutes=self.duracao_minutos)
+
+
+class GoogleCredential(models.Model):
+    """
+    Credencial OAuth do Google de um usuário (S7-01).
+
+    Guarda o refresh_token para acessar o Google Calendar em nome do usuário.
+    O access_token (`token`) é renovado sob demanda a partir do refresh_token.
+    """
+
+    usuario = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="google_credential",
+        verbose_name="Usuário",
+    )
+
+    refresh_token = models.TextField(verbose_name="Refresh token")
+    token = models.TextField(blank=True, verbose_name="Access token")
+    token_uri = models.CharField(
+        max_length=255,
+        default="https://oauth2.googleapis.com/token",
+        verbose_name="Token URI",
+    )
+    scopes = models.TextField(blank=True, verbose_name="Escopos (separados por espaço)")
+    expiry = models.DateTimeField(null=True, blank=True, verbose_name="Expira em")
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Credencial Google"
+        verbose_name_plural = "Credenciais Google"
+
+    def __str__(self):
+        return f"Google ({self.usuario})"

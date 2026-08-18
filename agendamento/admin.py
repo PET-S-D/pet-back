@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Reuniao
+from .models import GoogleCredential, Reuniao
 
 
 @admin.register(Reuniao)
@@ -17,3 +17,9 @@ class ReuniaoAdmin(admin.ModelAdmin):
     search_fields = ("caso__prontuario", "pauta")
     filter_horizontal = ("participantes",)
     readonly_fields = ("created_at",)
+
+
+@admin.register(GoogleCredential)
+class GoogleCredentialAdmin(admin.ModelAdmin):
+    list_display = ("usuario", "updated_at")
+    readonly_fields = ("created_at", "updated_at")

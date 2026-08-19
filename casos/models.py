@@ -70,6 +70,12 @@ class Caso(models.Model):
         help_text="Etapa atual do caso na máquina de estados.",
     )
 
+    parecer_final = models.TextField(
+        blank=True,
+        verbose_name="Parecer final",
+        help_text="Laudo/parecer do especialista, obrigatório no encerramento (S8-01).",
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True,
         verbose_name="Criado em",

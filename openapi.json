@@ -1404,6 +1404,11 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "parecer_final": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Laudo/parecer do especialista, obrigatório no encerramento (S8-01)."
+                    },
                     "created_at": {
                         "type": "string",
                         "format": "date-time",
@@ -1425,6 +1430,7 @@
                     "estado",
                     "estado_display",
                     "id",
+                    "parecer_final",
                     "prontuario",
                     "unidade_destino",
                     "unidade_destino_detail",
@@ -1501,6 +1507,11 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "parecer_final": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Laudo/parecer do especialista, obrigatório no encerramento (S8-01)."
+                    },
                     "created_at": {
                         "type": "string",
                         "format": "date-time",
@@ -1530,6 +1541,7 @@
                     "estado_display",
                     "historico",
                     "id",
+                    "parecer_final",
                     "prontuario",
                     "unidade_destino",
                     "unidade_destino_detail",

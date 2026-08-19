@@ -66,6 +66,7 @@ class CasoSerializer(serializers.ModelSerializer):
             "criador_nome",
             "estado",
             "estado_display",
+            "parecer_final",
             "created_at",
             "updated_at",
         ]
@@ -73,6 +74,7 @@ class CasoSerializer(serializers.ModelSerializer):
             "unidade_origem",
             "criador",
             "estado",
+            "parecer_final",
             "created_at",
             "updated_at",
         ]
@@ -100,6 +102,8 @@ class TransicaoSerializer(serializers.Serializer):
 
     estado = serializers.ChoiceField(choices=Caso.Estado.choices)
     motivo = serializers.CharField(required=False, allow_blank=True, default="")
+    # Parecer/laudo — obrigatório ao encerrar (S8-01).
+    parecer = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class ComentarioSerializer(serializers.ModelSerializer):

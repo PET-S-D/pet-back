@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.http import HttpResponse
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -240,3 +241,16 @@ class CasoViewSet(
         serializer.is_valid(raise_exception=True)
         serializer.save(caso=caso, autor=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"], url_path="pdf")
+    def pdf(self, request, pk=None):
+        """Exporta o caso em PDF com identidade visual (S8-03)."""
+        from .pdf import gerar_pdf_caso
+
+        caso = self.get_object()  # respeita o escopo por perfil (404 fora dele)
+        conteudo = gerar_pdf_caso(caso)
+        resposta = HttpResponse(conteudo, content_type="application/pdf")
+        resposta["Content-Disposition"] = (
+            f'attachment; filename="caso-{caso.prontuario}.pdf"'
+        )
+        return resposta

@@ -1045,3 +1045,90 @@ class CasoFeedbackTests(APITestCase):
                 destinatario=self.aps, tipo=Notificacao.Tipo.FEEDBACK
             ).exists()
         )
+
+
+class CasoPDFTests(APITestCase):
+    """Exportacao do caso em PDF (S8-03 / S8-07)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.outra = Unidade.objects.create(nome="Amb Z", tipo=Unidade.Tipo.AMBULATORIO)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            first_name="Ana",
+            last_name="P",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@t.com",
+            password="x",
+            first_name="Rafa",
+            last_name="M",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.esp_outra = User.objects.create_user(
+            username="espo",
+            email="espo@t.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.outra,
+        )
+
+    def setUp(self):
+        self.caso = Caso.objects.create(
+            prontuario="PRT-PDF",
+            descricao="Descricao do caso.",
+            unidade_origem=self.ubs,
+            unidade_destino=self.caps,
+            criador=self.aps,
+        )
+        self.caso._autor = self.esp
+        self.caso.estado = Caso.Estado.EM_DISCUSSAO
+        self.caso.save()
+        from casos.models import Comentario
+
+        Comentario.objects.create(
+            caso=self.caso, autor=self.esp, texto="Sugiro conduta."
+        )
+        self.caso._autor = self.esp
+        self.caso.parecer_final = "Parecer conclusivo do especialista."
+        self.caso.estado = Caso.Estado.ENCERRADO
+        self.caso.save()
+
+    def _url(self):
+        return f"/api/casos/{self.caso.id}/pdf/"
+
+    def test_conteudo_do_relatorio(self):
+        from casos.pdf import montar_secoes
+
+        s = montar_secoes(self.caso)
+        self.assertEqual(s["parecer"], "Parecer conclusivo do especialista.")
+        self.assertEqual(s["descricao"], "Descricao do caso.")
+        self.assertTrue(any("PRT-PDF" == v for _, v in s["dados"]))
+        self.assertTrue(any("Sugiro conduta." == c[1] for c in s["comentarios"]))
+        # historico com abertura + transicoes
+        self.assertGreaterEqual(len(s["historico"]), 3)
+
+    def test_endpoint_retorna_pdf(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))
+        self.assertIn("PRT-PDF", resp["Content-Disposition"])
+
+    def test_fora_de_escopo_404(self):
+        self.client.force_authenticate(self.esp_outra)
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 404)
+
+    def test_anonimo_401(self):
+        resp = self.client.get(self._url())
+        self.assertEqual(resp.status_code, 401)

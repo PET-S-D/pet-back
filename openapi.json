@@ -903,6 +903,43 @@
                 }
             }
         },
+        "/api/casos/{id}/pdf/": {
+            "get": {
+                "operationId": "api_casos_pdf_retrieve",
+                "description": "Exporta o caso em PDF com identidade visual (S8-03).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/casos/{id}/transicao/": {
             "post": {
                 "operationId": "api_casos_transicao_create",

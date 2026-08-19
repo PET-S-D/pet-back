@@ -736,11 +736,11 @@ class CasoTransicaoAuditoriaTests(APITestCase):
             criador=self.aps,
         )
 
-    def _transicao(self, user, estado, motivo=""):
+    def _transicao(self, user, estado, motivo="", parecer=""):
         self.client.force_authenticate(user)
         return self.client.post(
             f"/api/casos/{self.caso.id}/transicao/",
-            {"estado": estado, "motivo": motivo},
+            {"estado": estado, "motivo": motivo, "parecer": parecer},
         )
 
     def test_fluxo_completo_gera_trilha_de_auditoria(self):
@@ -755,7 +755,12 @@ class CasoTransicaoAuditoriaTests(APITestCase):
             200,
         )
         self.assertEqual(self._transicao(self.aps, "EM_DISCUSSAO").status_code, 200)
-        self.assertEqual(self._transicao(self.esp, "ENCERRADO").status_code, 200)
+        self.assertEqual(
+            self._transicao(
+                self.esp, "ENCERRADO", parecer="Parecer final do caso."
+            ).status_code,
+            200,
+        )
 
         historico = list(self.caso.historico.all())
         self.assertEqual(len(historico), 5)
@@ -889,3 +894,66 @@ class CasoMensagemTests(APITestCase):
         # segunda chamada nao marca nada (ja lidas)
         resp2 = self.client.post(f"{self._url()}marcar-lidas/")
         self.assertEqual(resp2.data["marcadas"], 0)
+
+
+class CasoEncerramentoTests(APITestCase):
+    """Encerramento formal com parecer obrigatorio (S8-01)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@t.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+
+    def setUp(self):
+        self.caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=self.ubs,
+            unidade_destino=self.caps,
+            criador=self.aps,
+        )
+        self.caso._autor = self.esp
+        self.caso.estado = Caso.Estado.EM_DISCUSSAO
+        self.caso.save()
+
+    def _url(self):
+        return f"/api/casos/{self.caso.id}/transicao/"
+
+    def test_encerrar_sem_parecer_400(self):
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self._url(), {"estado": "ENCERRADO"})
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("parecer", resp.data)
+
+    def test_encerrar_com_parecer_ok(self):
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(
+            self._url(),
+            {
+                "estado": "ENCERRADO",
+                "parecer": "Conduta definida; alta do matriciamento.",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.caso.refresh_from_db()
+        self.assertEqual(self.caso.estado, Caso.Estado.ENCERRADO)
+        self.assertIn("Conduta definida", self.caso.parecer_final)
+
+    def test_aps_nao_pode_encerrar_403(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self._url(), {"estado": "ENCERRADO", "parecer": "x"})
+        self.assertEqual(resp.status_code, 403)

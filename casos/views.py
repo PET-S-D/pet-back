@@ -113,6 +113,7 @@ class CasoViewSet(
         serializer.is_valid(raise_exception=True)
         novo_estado = serializer.validated_data["estado"]
         motivo = serializer.validated_data.get("motivo", "").strip()
+        parecer = serializer.validated_data.get("parecer", "").strip()
 
         if not pode_transicionar(request.user, caso, novo_estado):
             raise PermissionDenied(
@@ -121,6 +122,15 @@ class CasoViewSet(
 
         if novo_estado in ESTADOS_QUE_EXIGEM_MOTIVO and not motivo:
             raise ValidationError({"motivo": "O motivo é obrigatório para esta ação."})
+
+        # S8-01: encerrar exige o parecer/laudo final (somente ESPECIALIZADO
+        # chega aqui, pois a matriz de transições já restringe ENCERRADO).
+        if novo_estado == Caso.Estado.ENCERRADO:
+            if not parecer:
+                raise ValidationError(
+                    {"parecer": "O parecer final é obrigatório para encerrar o caso."}
+                )
+            caso.parecer_final = parecer
 
         caso._autor = request.user
         caso._motivo = motivo

@@ -957,3 +957,91 @@ class CasoEncerramentoTests(APITestCase):
         self.client.force_authenticate(self.aps)
         resp = self.client.post(self._url(), {"estado": "ENCERRADO", "parecer": "x"})
         self.assertEqual(resp.status_code, 403)
+
+
+class CasoFeedbackTests(APITestCase):
+    """Feedback pos-encerramento (S8-02)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@t.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+
+    def _caso(self, encerrado=False):
+        caso = Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=self.ubs,
+            unidade_destino=self.caps,
+            criador=self.aps,
+        )
+        if encerrado:
+            caso._autor = self.esp
+            caso.estado = Caso.Estado.EM_DISCUSSAO
+            caso.save()
+            caso._autor = self.esp
+            caso.parecer_final = "parecer"
+            caso.estado = Caso.Estado.ENCERRADO
+            caso.save()
+        return caso
+
+    def _url(self, caso):
+        return f"/api/casos/{caso.id}/feedback/"
+
+    def test_aps_avalia_apos_encerramento(self):
+        caso = self._caso(encerrado=True)
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(
+            self._url(caso), {"nota": 5, "comentario": "Otimo apoio."}
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["nota"], 5)
+
+    def test_nao_avalia_antes_de_encerrar_400(self):
+        caso = self._caso()
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self._url(caso), {"nota": 4})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_apenas_criador_avalia_403(self):
+        caso = self._caso(encerrado=True)
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(self._url(caso), {"nota": 4})
+        self.assertEqual(resp.status_code, 403)
+
+    def test_avaliacao_unica_por_caso_400(self):
+        caso = self._caso(encerrado=True)
+        self.client.force_authenticate(self.aps)
+        self.client.post(self._url(caso), {"nota": 5})
+        resp = self.client.post(self._url(caso), {"nota": 3})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_nota_fora_do_intervalo_400(self):
+        caso = self._caso(encerrado=True)
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self._url(caso), {"nota": 6})
+        self.assertEqual(resp.status_code, 400)
+
+    def test_encerramento_gera_notificacao_de_feedback(self):
+        from notificacoes.models import Notificacao
+
+        self._caso(encerrado=True)
+        self.assertTrue(
+            Notificacao.objects.filter(
+                destinatario=self.aps, tipo=Notificacao.Tipo.FEEDBACK
+            ).exists()
+        )

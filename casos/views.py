@@ -12,6 +12,7 @@ from .serializers import (
     CasoDetailSerializer,
     CasoSerializer,
     ComentarioSerializer,
+    FeedbackSerializer,
     MensagemSerializer,
     TransicaoSerializer,
 )
@@ -210,3 +211,32 @@ class CasoViewSet(
         for mensagem in nao_lidas:
             mensagem.lida_por.add(request.user)
         return Response({"marcadas": len(nao_lidas)})
+
+    @action(detail=True, methods=["get", "post"], url_path="feedback")
+    def feedback(self, request, pk=None):
+        """
+        Avaliação do caso pela APS (S8-02).
+
+        GET devolve a avaliação (ou vazio). POST registra a nota (1–5) e o
+        comentário — só a APS que abriu o caso, só após o encerramento e uma
+        única vez.
+        """
+        caso = self.get_object()
+
+        if request.method == "GET":
+            fb = getattr(caso, "feedback", None)
+            return Response(FeedbackSerializer(fb).data if fb else {})
+
+        if request.user.id != caso.criador_id:
+            raise PermissionDenied("Apenas a APS que abriu o caso pode avaliá-lo.")
+        if caso.estado != Caso.Estado.ENCERRADO:
+            raise ValidationError(
+                {"detail": "O caso precisa estar encerrado para ser avaliado."}
+            )
+        if hasattr(caso, "feedback"):
+            raise ValidationError({"detail": "Este caso já foi avaliado."})
+
+        serializer = FeedbackSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(caso=caso, autor=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)

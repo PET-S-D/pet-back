@@ -71,6 +71,14 @@ def notificar_evento_de_estado(sender, instance, created, **kwargs):
             excluir_id=instance.autor_id,
         )
 
+        # S8-02: ao encerrar, solicita avaliação à APS que abriu o caso.
+        if instance.estado_novo == caso.Estado.ENCERRADO and caso.criador_id:
+            Notificacao.objects.create(
+                destinatario=caso.criador,
+                tipo=Notificacao.Tipo.FEEDBACK,
+                payload=_payload_caso(caso),
+            )
+
 
 @receiver(post_save, sender=Comentario)
 def notificar_comentario(sender, instance, created, **kwargs):

@@ -3,7 +3,7 @@ from rest_framework import serializers
 from accounts.models import Unidade
 from accounts.serializers import UnidadeSerializer
 
-from .models import Caso, CasoHistorico, Comentario, Mensagem
+from .models import Caso, CasoHistorico, Comentario, Feedback, Mensagem
 
 
 class CasoHistoricoSerializer(serializers.ModelSerializer):
@@ -144,3 +144,14 @@ class MensagemSerializer(serializers.ModelSerializer):
         if not value.strip():
             raise serializers.ValidationError("A mensagem não pode estar vazia.")
         return value
+
+
+class FeedbackSerializer(serializers.ModelSerializer):
+    """Avaliação da APS após o encerramento (S8-02)."""
+
+    autor_nome = serializers.CharField(source="autor.get_full_name", read_only=True)
+
+    class Meta:
+        model = Feedback
+        fields = ["id", "nota", "comentario", "autor", "autor_nome", "created_at"]
+        read_only_fields = ["autor", "created_at"]

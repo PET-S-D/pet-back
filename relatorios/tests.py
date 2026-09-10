@@ -1,0 +1,117 @@
+from django.contrib.auth import get_user_model
+from rest_framework.test import APITestCase
+
+from accounts.models import Unidade
+from casos.models import Caso
+
+User = get_user_model()
+
+
+class RelatoriosTests(APITestCase):
+    """Agregadores de relatorios (S9-01/02/07)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.ambul = Unidade.objects.create(
+            nome="Ambulatorio X", tipo=Unidade.Tipo.AMBULATORIO
+        )
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@t.com",
+            password="x",
+            first_name="Rafa",
+            last_name="M",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="g@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+
+        # 3 casos p/ CAPS: 1 aberto, 1 em discussao (esp atuou), 1 encerrado
+        cls.c1 = cls._caso("P1", cls.caps)
+        cls.c2 = cls._caso("P2", cls.caps, estado=Caso.Estado.EM_DISCUSSAO)
+        cls.c3 = cls._caso("P3", cls.caps, estado=Caso.Estado.ENCERRADO)
+        # 1 caso p/ ambulatorio, aberto
+        cls.c4 = cls._caso("P4", cls.ambul)
+
+    @classmethod
+    def _caso(cls, pront, destino, estado=None):
+        caso = Caso.objects.create(
+            prontuario=pront,
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=destino,
+            criador=cls.aps,
+        )
+        if estado:
+            caso._autor = cls.esp
+            caso.estado = estado
+            caso.save()
+        return caso
+
+    # ── Permissão ──────────────────────────────────────────────────────
+    def test_aps_nao_acessa_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(self.client.get("/api/relatorios/resumo/").status_code, 403)
+
+    def test_esp_nao_acessa_403(self):
+        self.client.force_authenticate(self.esp)
+        self.assertEqual(self.client.get("/api/relatorios/resumo/").status_code, 403)
+
+    def test_anonimo_401(self):
+        self.assertEqual(self.client.get("/api/relatorios/resumo/").status_code, 401)
+
+    # ── Resumo (S9-01) ─────────────────────────────────────────────────
+    def test_resumo_totais(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/resumo/").data
+        self.assertEqual(data["total"], 4)
+        self.assertEqual(data["encerrados"], 1)
+        self.assertEqual(data["abertos"], 3)  # aberto + em_discussao + aberto
+
+    def test_resumo_por_estado_e_unidade(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/resumo/").data
+        por_estado = {r["estado"]: r["total"] for r in data["por_estado"]}
+        self.assertEqual(por_estado.get("ABERTO"), 2)
+        self.assertEqual(por_estado.get("ENCERRADO"), 1)
+        por_unidade = {r["unidade"]: r["total"] for r in data["por_unidade_destino"]}
+        self.assertEqual(por_unidade["CAPS II"], 3)
+        self.assertEqual(por_unidade["Ambulatorio X"], 1)
+
+    def test_resumo_filtro_por_unidade(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get(
+            "/api/relatorios/resumo/", {"unidade": self.caps.id}
+        ).data
+        self.assertEqual(data["total"], 3)
+
+    def test_tempo_medio_encerramento_presente(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/resumo/").data
+        # ha 1 encerrado -> tempo medio nao nulo
+        self.assertIsNotNone(data["tempo_medio_encerramento_horas"])
+
+    # ── Produtividade (S9-02) ──────────────────────────────────────────
+    def test_produtividade_conta_casos_atendidos(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/produtividade/").data
+        linha = next(
+            p for p in data["profissionais"] if p["especialista_id"] == self.esp.id
+        )
+        # esp atuou em c2 (em_discussao) e c3 (encerrado)
+        self.assertEqual(linha["casos_atendidos"], 2)
+        self.assertEqual(linha["unidade"], "CAPS II")

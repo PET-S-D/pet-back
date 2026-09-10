@@ -1206,6 +1206,44 @@
                 }
             }
         },
+        "/api/relatorios/produtividade/": {
+            "get": {
+                "operationId": "api_relatorios_produtividade_retrieve",
+                "description": "Produtividade por especialista (S9-02). Restrito a GESTOR/ADMIN.",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/relatorios/resumo/": {
+            "get": {
+                "operationId": "api_relatorios_resumo_retrieve",
+                "description": "Resumo gerencial (S9-01): totais, casos por estado, por unidade de destino\ne tempo médio de encerramento. Filtros: `?de=`, `?ate=`, `?unidade=`,\n`?perfil=`. Restrito a GESTOR/ADMIN.",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/reunioes/": {
             "get": {
                 "operationId": "api_reunioes_list",

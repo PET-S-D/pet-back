@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "casos",
     "notificacoes",
     "agendamento",
+    "relatorios",
 ]
 
 MIDDLEWARE = [

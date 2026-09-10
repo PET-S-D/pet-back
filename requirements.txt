@@ -26,3 +26,4 @@ pytokens==0.4.1
 sqlparse==0.5.5
 tzdata==2026.2
 openpyxl==3.1.5
+django-debug-toolbar==4.4.6

@@ -2,7 +2,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import export, metrics
+from . import cache, export, metrics
 from .metrics import _casos_filtrados
 from .permissions import IsGestorOuAdmin
 
@@ -17,7 +17,8 @@ class ResumoView(APIView):
     permission_classes = [IsAuthenticated, IsGestorOuAdmin]
 
     def get(self, request):
-        return Response(metrics.resumo(request.query_params))
+        p = request.query_params
+        return Response(cache.get_or_set("resumo", p, lambda: metrics.resumo(p)))
 
 
 class ProdutividadeView(APIView):
@@ -26,7 +27,9 @@ class ProdutividadeView(APIView):
     permission_classes = [IsAuthenticated, IsGestorOuAdmin]
 
     def get(self, request):
-        return Response({"profissionais": metrics.produtividade(request.query_params)})
+        p = request.query_params
+        dados = cache.get_or_set("produtividade", p, lambda: metrics.produtividade(p))
+        return Response({"profissionais": dados})
 
 
 class SerieTemporalView(APIView):
@@ -35,7 +38,9 @@ class SerieTemporalView(APIView):
     permission_classes = [IsAuthenticated, IsGestorOuAdmin]
 
     def get(self, request):
-        return Response({"meses": metrics.serie_temporal(request.query_params)})
+        p = request.query_params
+        dados = cache.get_or_set("temporal", p, lambda: metrics.serie_temporal(p))
+        return Response({"meses": dados})
 
 
 class ExportCasosView(APIView):

@@ -14,8 +14,10 @@ from django.db.models import (
     ExpressionWrapper,
     F,
     OuterRef,
+    Q,
     Subquery,
 )
+from django.db.models.functions import TruncMonth
 
 from casos.models import Caso, CasoHistorico
 
@@ -140,3 +142,26 @@ def produtividade(params):
 
     resultado.sort(key=lambda x: x["casos_atendidos"], reverse=True)
     return resultado
+
+
+def serie_temporal(params):
+    """Casos abertos e encerrados por mês (S9-05)."""
+    qs = _casos_filtrados(params)
+    por_mes = (
+        qs.annotate(mes=TruncMonth("created_at"))
+        .values("mes")
+        .annotate(
+            total=Count("id"),
+            encerrados=Count("id", filter=Q(estado=Caso.Estado.ENCERRADO)),
+        )
+        .order_by("mes")
+    )
+    return [
+        {
+            "mes": r["mes"].strftime("%Y-%m"),
+            "total": r["total"],
+            "encerrados": r["encerrados"],
+        }
+        for r in por_mes
+        if r["mes"]
+    ]

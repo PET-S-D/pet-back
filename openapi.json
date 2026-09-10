@@ -1263,6 +1263,25 @@
                 }
             }
         },
+        "/api/relatorios/temporal/": {
+            "get": {
+                "operationId": "api_relatorios_temporal_retrieve",
+                "description": "Casos por mês (aberturas e encerramentos) para os gráficos (S9-05).",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/reunioes/": {
             "get": {
                 "operationId": "api_reunioes_list",

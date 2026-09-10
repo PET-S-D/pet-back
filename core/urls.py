@@ -25,6 +25,7 @@ urlpatterns = [
     path("api/", include("casos.urls")),
     path("api/", include("notificacoes.urls")),
     path("api/", include("agendamento.urls")),
+    path("api/", include("relatorios.urls")),
     # Contrato OpenAPI 3 + Swagger UI
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(

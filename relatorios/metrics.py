@@ -1,0 +1,142 @@
+"""
+Agregadores de métricas para os relatórios gerenciais (S9-01/02).
+
+As funções recebem os `query_params` (filtros: de, ate, unidade, perfil) e
+retornam estruturas prontas para o dashboard. Usam `aggregate`/`annotate` para
+não trazer casos linha a linha.
+"""
+
+from django.contrib.auth import get_user_model
+from django.db.models import (
+    Avg,
+    Count,
+    DurationField,
+    ExpressionWrapper,
+    F,
+    OuterRef,
+    Subquery,
+)
+
+from casos.models import Caso, CasoHistorico
+
+User = get_user_model()
+
+ESTADOS_ABERTOS = [
+    Caso.Estado.ABERTO,
+    Caso.Estado.EM_DISCUSSAO,
+    Caso.Estado.AGUARDANDO_REUNIAO,
+    Caso.Estado.AGUARDANDO_COMPLEMENTO,
+]
+
+
+def _casos_filtrados(params):
+    qs = Caso.objects.all()
+    de = params.get("de")
+    ate = params.get("ate")
+    unidade = params.get("unidade")
+    perfil = params.get("perfil")
+    if de:
+        qs = qs.filter(created_at__date__gte=de)
+    if ate:
+        qs = qs.filter(created_at__date__lte=ate)
+    if unidade:
+        qs = qs.filter(unidade_destino=unidade)
+    if perfil:
+        qs = qs.filter(criador__perfil=perfil)
+    return qs
+
+
+def _horas(media):
+    return round(media.total_seconds() / 3600, 1) if media else None
+
+
+def _tempo_medio_encerramento_horas(qs_encerrados):
+    """Média (h) entre a criação do caso e o registro de ENCERRADO."""
+    encerrado_em = (
+        CasoHistorico.objects.filter(
+            caso=OuterRef("pk"), estado_novo=Caso.Estado.ENCERRADO
+        )
+        .order_by("created_at")
+        .values("created_at")[:1]
+    )
+    anotado = qs_encerrados.annotate(encerrado_em=Subquery(encerrado_em)).annotate(
+        duracao=ExpressionWrapper(
+            F("encerrado_em") - F("created_at"), output_field=DurationField()
+        )
+    )
+    return _horas(anotado.aggregate(m=Avg("duracao"))["m"])
+
+
+def resumo(params):
+    qs = _casos_filtrados(params)
+    total = qs.count()
+
+    por_estado = [
+        {
+            "estado": r["estado"],
+            "estado_display": Caso.Estado(r["estado"]).label,
+            "total": r["total"],
+        }
+        for r in qs.values("estado").annotate(total=Count("id")).order_by("estado")
+    ]
+
+    por_unidade = [
+        {
+            "unidade_id": r["unidade_destino"],
+            "unidade": r["unidade_destino__nome"],
+            "total": r["total"],
+        }
+        for r in qs.values("unidade_destino", "unidade_destino__nome")
+        .annotate(total=Count("id"))
+        .order_by("-total")
+    ]
+
+    encerrados_qs = qs.filter(estado=Caso.Estado.ENCERRADO)
+
+    return {
+        "total": total,
+        "abertos": qs.filter(estado__in=ESTADOS_ABERTOS).count(),
+        "encerrados": encerrados_qs.count(),
+        "recusados": qs.filter(estado=Caso.Estado.RECUSADO).count(),
+        "por_estado": por_estado,
+        "por_unidade_destino": por_unidade,
+        "tempo_medio_encerramento_horas": _tempo_medio_encerramento_horas(
+            encerrados_qs
+        ),
+    }
+
+
+def produtividade(params):
+    """Casos atendidos e tempo médio de resposta por especialista (S9-02)."""
+    qs = _casos_filtrados(params)
+    resultado = []
+    for esp in User.objects.filter(perfil=User.Perfil.ESPECIALIZADO).select_related(
+        "unidade"
+    ):
+        atendidos = qs.filter(historico__autor=esp).distinct()
+        n = atendidos.count()
+
+        primeira_acao = (
+            CasoHistorico.objects.filter(caso=OuterRef("pk"), autor=esp)
+            .order_by("created_at")
+            .values("created_at")[:1]
+        )
+        anotado = atendidos.annotate(primeira=Subquery(primeira_acao)).annotate(
+            resposta=ExpressionWrapper(
+                F("primeira") - F("created_at"), output_field=DurationField()
+            )
+        )
+        media = anotado.aggregate(m=Avg("resposta"))["m"]
+
+        resultado.append(
+            {
+                "especialista_id": esp.id,
+                "especialista": esp.get_full_name() or esp.username,
+                "unidade": esp.unidade.nome if esp.unidade else None,
+                "casos_atendidos": n,
+                "tempo_medio_resposta_horas": _horas(media),
+            }
+        )
+
+    resultado.sort(key=lambda x: x["casos_atendidos"], reverse=True)
+    return resultado

@@ -1206,6 +1206,25 @@
                 }
             }
         },
+        "/api/relatorios/casos/export/": {
+            "get": {
+                "operationId": "api_relatorios_casos_export_retrieve",
+                "description": "Exporta os casos filtrados em CSV (padrão) ou XLSX (S9-03).\n`?formato=csv|xlsx` + os mesmos filtros do resumo. GESTOR/ADMIN.",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
         "/api/relatorios/produtividade/": {
             "get": {
                 "operationId": "api_relatorios_produtividade_retrieve",

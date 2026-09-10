@@ -2,7 +2,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import metrics
+from . import export, metrics
+from .metrics import _casos_filtrados
 from .permissions import IsGestorOuAdmin
 
 
@@ -26,3 +27,19 @@ class ProdutividadeView(APIView):
 
     def get(self, request):
         return Response({"profissionais": metrics.produtividade(request.query_params)})
+
+
+class ExportCasosView(APIView):
+    """
+    Exporta os casos filtrados em CSV (padrão) ou XLSX (S9-03).
+    `?formato=csv|xlsx` + os mesmos filtros do resumo. GESTOR/ADMIN.
+    """
+
+    permission_classes = [IsAuthenticated, IsGestorOuAdmin]
+
+    def get(self, request):
+        qs = _casos_filtrados(request.query_params).order_by("created_at")
+        formato = request.query_params.get("formato", "csv").lower()
+        if formato == "xlsx":
+            return export.exportar_xlsx(qs)
+        return export.exportar_csv(qs)

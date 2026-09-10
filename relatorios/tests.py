@@ -115,3 +115,54 @@ class RelatoriosTests(APITestCase):
         # esp atuou em c2 (em_discussao) e c3 (encerrado)
         self.assertEqual(linha["casos_atendidos"], 2)
         self.assertEqual(linha["unidade"], "CAPS II")
+
+
+class ExportTests(APITestCase):
+    """Exportacao CSV/XLSX (S9-03)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="g@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    URL = "/api/relatorios/casos/export/"
+
+    def test_csv_gestor(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/csv", resp["Content-Type"])
+        conteudo = b"".join(resp.streaming_content).decode("utf-8")
+        self.assertIn("Prontuário", conteudo)
+        self.assertIn("P1", conteudo)
+
+    def test_xlsx_gestor(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL, {"formato": "xlsx"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("spreadsheetml", resp["Content-Type"])
+        self.assertTrue(len(resp.content) > 0)
+
+    def test_export_aps_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(self.client.get(self.URL).status_code, 403)

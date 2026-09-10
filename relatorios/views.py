@@ -29,6 +29,15 @@ class ProdutividadeView(APIView):
         return Response({"profissionais": metrics.produtividade(request.query_params)})
 
 
+class SerieTemporalView(APIView):
+    """Casos por mês (aberturas e encerramentos) para os gráficos (S9-05)."""
+
+    permission_classes = [IsAuthenticated, IsGestorOuAdmin]
+
+    def get(self, request):
+        return Response({"meses": metrics.serie_temporal(request.query_params)})
+
+
 class ExportCasosView(APIView):
     """
     Exporta os casos filtrados em CSV (padrão) ou XLSX (S9-03).

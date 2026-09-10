@@ -166,3 +166,44 @@ class ExportTests(APITestCase):
     def test_export_aps_403(self):
         self.client.force_authenticate(self.aps)
         self.assertEqual(self.client.get(self.URL).status_code, 403)
+
+
+class SerieTemporalTests(APITestCase):
+    """Serie temporal de casos por mes (S9-05)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="g@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        for p in ("A", "B", "C"):
+            Caso.objects.create(
+                prontuario=p,
+                descricao="d",
+                unidade_origem=cls.ubs,
+                unidade_destino=cls.caps,
+                criador=cls.aps,
+            )
+
+    def test_temporal_gestor(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/temporal/").data
+        self.assertIn("meses", data)
+        total = sum(m["total"] for m in data["meses"])
+        self.assertEqual(total, 3)
+
+    def test_temporal_aps_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(self.client.get("/api/relatorios/temporal/").status_code, 403)

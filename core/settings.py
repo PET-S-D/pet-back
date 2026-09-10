@@ -2,7 +2,9 @@
 Django settings for core project.
 """
 
+import sys
 from pathlib import Path
+
 from decouple import config, Csv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -47,6 +49,11 @@ INSTALLED_APPS = [
     "relatorios",
 ]
 
+# django-debug-toolbar só em DEBUG e fora dos testes (perfil de queries — S10-04).
+DEBUG_TOOLBAR = DEBUG and "test" not in sys.argv
+if DEBUG_TOOLBAR:
+    INSTALLED_APPS.append("debug_toolbar")
+
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
@@ -57,6 +64,10 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
+if DEBUG_TOOLBAR:
+    MIDDLEWARE.insert(0, "debug_toolbar.middleware.DebugToolbarMiddleware")
+    INTERNAL_IPS = ["127.0.0.1"]
 
 ROOT_URLCONF = "core.urls"
 
@@ -198,6 +209,23 @@ CHANNEL_LAYERS = {
         "CONFIG": {"hosts": [REDIS_URL]},
     }
 }
+
+
+# ===========================================================================
+# CACHE (S10-05)
+# ===========================================================================
+
+# Cache em Redis para respostas frequentes (dashboards). Em teste, usa cache
+# em memória para não depender do Redis.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+    }
+}
+
+if "test" in sys.argv:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 
 # ===========================================================================

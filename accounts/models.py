@@ -23,6 +23,68 @@ class Unidade(models.Model):
         verbose_name="Município",
     )
 
+    # ── Georreferenciamento (GEO-A1) ────────────────────────────────────
+    # Dados abastecidos manualmente por ADMIN/GESTOR. Nesta etapa usamos
+    # apenas o link do Maps (colado à mão); latitude/longitude ficam
+    # opcionais para habilitar mapa e cálculo de proximidade no futuro
+    # (GEO-B), degradando de forma graciosa quando não preenchidos.
+    endereco = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="Endereço",
+        help_text="Logradouro, número e bairro.",
+    )
+    uf = models.CharField(
+        max_length=2,
+        blank=True,
+        verbose_name="UF",
+        help_text="Sigla do estado (ex.: AL).",
+    )
+    cep = models.CharField(
+        max_length=9,
+        blank=True,
+        verbose_name="CEP",
+        help_text="Formato 00000-000.",
+    )
+    maps_url = models.URLField(
+        max_length=500,
+        blank=True,
+        verbose_name="Link do Maps",
+        help_text="Link da localização (Google Maps ou OpenStreetMap).",
+    )
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        verbose_name="Latitude",
+        help_text="Opcional — habilita mapa e proximidade (GEO-B).",
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        verbose_name="Longitude",
+        help_text="Opcional — habilita mapa e proximidade (GEO-B).",
+    )
+    telefone = models.CharField(
+        max_length=20,
+        blank=True,
+        verbose_name="Telefone",
+    )
+    horario = models.CharField(
+        max_length=120,
+        blank=True,
+        verbose_name="Horário de funcionamento",
+        help_text="Ex.: Seg a Sex, 7h–17h.",
+    )
+    ativa = models.BooleanField(
+        default=True,
+        verbose_name="Ativa",
+        help_text="Desmarque para ocultar sem apagar o histórico.",
+    )
+
     class Meta:
         verbose_name = "Unidade"
         verbose_name_plural = "Unidades"

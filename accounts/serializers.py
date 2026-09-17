@@ -1,14 +1,65 @@
+from urllib.parse import urlparse
+
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from .models import Unidade
 
 User = get_user_model()
 
+# Domínios aceitos no campo maps_url (GEO-A2). Evita colar link arbitrário.
+_DOMINIOS_MAPS = (
+    "google.com",
+    "google.com.br",
+    "maps.google.com",
+    "goo.gl",
+    "maps.app.goo.gl",
+    "openstreetmap.org",
+    "osm.org",
+    "waze.com",
+)
+
+
+def _validar_maps_url(value):
+    """Garante que o link aponta para um provedor de mapas conhecido."""
+    if not value:
+        return value
+    host = (urlparse(value).hostname or "").lower()
+    if host.startswith("www."):
+        host = host[4:]
+    if not any(host == d or host.endswith("." + d) for d in _DOMINIOS_MAPS):
+        raise serializers.ValidationError(
+            "Use um link do Google Maps, OpenStreetMap ou Waze."
+        )
+    return value
+
+
+# Campos de georreferenciamento compartilhados (GEO-A1).
+_CAMPOS_UNIDADE = [
+    "id",
+    "nome",
+    "tipo",
+    "municipio",
+    "uf",
+    "endereco",
+    "cep",
+    "maps_url",
+    "latitude",
+    "longitude",
+    "telefone",
+    "horario",
+    "ativa",
+]
+
 
 class UnidadeSerializer(serializers.ModelSerializer):
+    """Serializer da unidade (usado no diretório, no CRUD e nos embeds)."""
+
     class Meta:
         model = Unidade
-        fields = ["id", "nome", "tipo", "municipio"]
+        fields = _CAMPOS_UNIDADE
+
+    def validate_maps_url(self, value):
+        return _validar_maps_url(value)
 
 
 class UserSerializer(serializers.ModelSerializer):

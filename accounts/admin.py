@@ -6,9 +6,28 @@ from .models import Unidade, User
 
 @admin.register(Unidade)
 class UnidadeAdmin(admin.ModelAdmin):
-    list_display = ("nome", "tipo", "municipio")
-    list_filter = ("tipo",)
-    search_fields = ("nome", "municipio")
+    list_display = ("nome", "tipo", "municipio", "uf", "ativa")
+    list_filter = ("tipo", "ativa", "uf")
+    search_fields = ("nome", "municipio", "endereco")
+    fieldsets = (
+        (None, {"fields": ("nome", "tipo", "ativa")}),
+        (
+            "Localização (GEO-A)",
+            {
+                "fields": (
+                    "endereco",
+                    ("municipio", "uf", "cep"),
+                    "maps_url",
+                    ("latitude", "longitude"),
+                ),
+                "description": (
+                    "Cole o link do Maps da unidade. Latitude/longitude são "
+                    "opcionais e habilitam mapa e proximidade no futuro."
+                ),
+            },
+        ),
+        ("Contato", {"fields": ("telefone", "horario")}),
+    )
 
 
 @admin.register(User)

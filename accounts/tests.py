@@ -197,3 +197,104 @@ class UnidadeTests(APITestCase):
         self.client.logout()
         response = self.client.get("/api/auth/unidades/")
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+UNIDADES_URL = "/api/auth/unidades/"
+
+
+class UnidadeGeoTests(APITestCase):
+    """GEO-A: campos de localização, filtros e escrita restrita."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(
+            nome="UBS Central",
+            tipo="APS",
+            municipio="Maceio",
+            uf="AL",
+            endereco="Rua A, 100 - Centro",
+            maps_url="https://maps.app.goo.gl/abc123",
+        )
+        cls.caps = Unidade.objects.create(
+            nome="CAPS II", tipo="CAPS", municipio="Arapiraca"
+        )
+        cls.inativa = Unidade.objects.create(
+            nome="Antiga Unidade", tipo="AMBULATORIO", municipio="Maceio", ativa=False
+        )
+
+    # ── Leitura / filtros (GEO-A3) ──────────────────────────────────────
+    def test_serializa_campos_geo(self):
+        self.client.force_authenticate(make_user("APS"))
+        data = self.client.get(f"{UNIDADES_URL}{self.ubs.id}/").data
+        self.assertEqual(data["uf"], "AL")
+        self.assertEqual(data["endereco"], "Rua A, 100 - Centro")
+        self.assertIn("maps_url", data)
+        self.assertTrue(data["ativa"])
+
+    def test_filtro_por_tipo(self):
+        self.client.force_authenticate(make_user("APS"))
+        data = self.client.get(UNIDADES_URL, {"tipo": "CAPS"}).data
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(data["results"][0]["nome"], "CAPS II")
+
+    def test_filtro_por_municipio(self):
+        self.client.force_authenticate(make_user("APS"))
+        data = self.client.get(UNIDADES_URL, {"municipio": "arap"}).data
+        self.assertEqual(data["count"], 1)
+
+    def test_filtro_por_ativa(self):
+        self.client.force_authenticate(make_user("APS"))
+        data = self.client.get(UNIDADES_URL, {"ativa": "false"}).data
+        self.assertEqual(data["count"], 1)
+        self.assertEqual(data["results"][0]["nome"], "Antiga Unidade")
+
+    def test_busca_por_endereco(self):
+        self.client.force_authenticate(make_user("APS"))
+        data = self.client.get(UNIDADES_URL, {"search": "Centro"}).data
+        self.assertEqual(data["count"], 1)
+
+    # ── Escrita restrita a ADMIN/GESTOR (GEO-A2) ────────────────────────
+    def _payload(self, **kw):
+        base = dict(nome="Nova UBS", tipo="APS", municipio="Maceio")
+        base.update(kw)
+        return base
+
+    def test_aps_nao_cria_unidade_403(self):
+        self.client.force_authenticate(make_user("APS"))
+        resp = self.client.post(UNIDADES_URL, self._payload(), format="json")
+        self.assertEqual(resp.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_gestor_cria_unidade(self):
+        self.client.force_authenticate(make_user("GESTOR"))
+        resp = self.client.post(UNIDADES_URL, self._payload(), format="json")
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+
+    def test_admin_edita_unidade(self):
+        self.client.force_authenticate(make_user("ADMIN"))
+        resp = self.client.patch(
+            f"{UNIDADES_URL}{self.caps.id}/",
+            {"telefone": "82 99999-0000"},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp.data["telefone"], "82 99999-0000")
+
+    # ── Validação de maps_url (GEO-A2) ──────────────────────────────────
+    def test_maps_url_provedor_conhecido_ok(self):
+        self.client.force_authenticate(make_user("ADMIN"))
+        resp = self.client.post(
+            UNIDADES_URL,
+            self._payload(maps_url="https://www.google.com/maps/place/x"),
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+
+    def test_maps_url_dominio_invalido_400(self):
+        self.client.force_authenticate(make_user("ADMIN"))
+        resp = self.client.post(
+            UNIDADES_URL,
+            self._payload(maps_url="https://exemplo-malicioso.com/x"),
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("maps_url", resp.data)

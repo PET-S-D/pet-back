@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     ExportCasosView,
+    GeograficoView,
     ProdutividadeView,
     ResumoView,
     SerieTemporalView,
@@ -18,6 +19,11 @@ urlpatterns = [
         "relatorios/temporal/",
         SerieTemporalView.as_view(),
         name="relatorios-temporal",
+    ),
+    path(
+        "relatorios/geografico/",
+        GeograficoView.as_view(),
+        name="relatorios-geografico",
     ),
     path(
         "relatorios/casos/export/",

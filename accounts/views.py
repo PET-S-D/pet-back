@@ -1,10 +1,14 @@
+from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets, filters
+from rest_framework.decorators import action
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
+from .geo import haversine_km, tem_coordenadas
 from .models import Unidade, User
+from .pdf_unidades import gerar_pdf_unidades
 from .serializers import UnidadeSerializer, UserSerializer
 from .permissions import IsAdminOuGestorOuLeitura, IsAdminPerfil
 
@@ -72,3 +76,88 @@ class UnidadeViewSet(viewsets.ModelViewSet):
         if ativa is not None:
             qs = qs.filter(ativa=ativa.lower() in ("true", "1"))
         return qs
+
+    @action(detail=False, methods=["get"], url_path="proximas")
+    def proximas(self, request):
+        """
+        Unidades mais próximas de uma origem, ordenadas por distância (GEO-B2).
+
+        Params:
+            origem=<id>        — usa a lat/lng dessa unidade como ponto base; ou
+            lat=&lon=          — ponto base explícito
+            tipo=CAPS          — filtra por tipo (opcional)
+            apenas_especializadas=true (padrão) — exclui unidades APS
+            limite=5           — máximo de resultados
+
+        Só considera unidades ativas e com coordenadas preenchidas. Se a origem
+        não tiver coordenadas, retorna 400 com orientação.
+        """
+        params = request.query_params
+        base = self._ponto_base(params)
+        if base is None:
+            return Response(
+                {
+                    "detail": (
+                        "Informe uma origem com coordenadas cadastradas ou "
+                        "os parâmetros lat e lon."
+                    )
+                },
+                status=400,
+            )
+        lat0, lon0, origem_id = base
+
+        candidatas = Unidade.objects.filter(
+            ativa=True, latitude__isnull=False, longitude__isnull=False
+        )
+        if origem_id:
+            candidatas = candidatas.exclude(pk=origem_id)
+        tipo = params.get("tipo")
+        if tipo:
+            candidatas = candidatas.filter(tipo=tipo)
+        elif params.get("apenas_especializadas", "true").lower() in ("true", "1"):
+            candidatas = candidatas.exclude(tipo=Unidade.Tipo.APS)
+
+        try:
+            limite = max(1, min(int(params.get("limite", 5)), 50))
+        except (TypeError, ValueError):
+            limite = 5
+
+        ordenadas = sorted(
+            (
+                (haversine_km(lat0, lon0, u.latitude, u.longitude), u)
+                for u in candidatas
+            ),
+            key=lambda item: item[0],
+        )[:limite]
+
+        dados = []
+        for distancia, u in ordenadas:
+            item = UnidadeSerializer(u).data
+            item["distancia_km"] = distancia
+            dados.append(item)
+        return Response({"origem": origem_id, "resultados": dados})
+
+    def _ponto_base(self, params):
+        """Resolve o ponto de origem (lat, lon, origem_id) ou None."""
+        origem_id = params.get("origem")
+        if origem_id:
+            origem = Unidade.objects.filter(pk=origem_id).first()
+            if origem and tem_coordenadas(origem):
+                return float(origem.latitude), float(origem.longitude), origem.pk
+            return None
+        lat, lon = params.get("lat"), params.get("lon")
+        if lat and lon:
+            try:
+                return float(lat), float(lon), None
+            except ValueError:
+                return None
+        return None
+
+    @action(detail=False, methods=["get"], url_path="export-pdf")
+    def export_pdf(self, request):
+        """Exporta o diretório (respeitando os filtros) em PDF (GEO-B7)."""
+        unidades = self.filter_queryset(self.get_queryset())
+        conteudo = gerar_pdf_unidades(list(unidades))
+        resposta = HttpResponse(conteudo, content_type="application/pdf")
+        resposta["Content-Disposition"] = 'attachment; filename="unidades.pdf"'
+        return resposta

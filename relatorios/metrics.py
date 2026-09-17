@@ -37,6 +37,7 @@ def _casos_filtrados(params):
     ate = params.get("ate")
     unidade = params.get("unidade")
     perfil = params.get("perfil")
+    municipio = params.get("municipio")
     if de:
         qs = qs.filter(created_at__date__gte=de)
     if ate:
@@ -45,6 +46,8 @@ def _casos_filtrados(params):
         qs = qs.filter(unidade_destino=unidade)
     if perfil:
         qs = qs.filter(criador__perfil=perfil)
+    if municipio:
+        qs = qs.filter(unidade_destino__municipio__icontains=municipio)
     return qs
 
 
@@ -142,6 +145,60 @@ def produtividade(params):
 
     resultado.sort(key=lambda x: x["casos_atendidos"], reverse=True)
     return resultado
+
+
+def geografico(params):
+    """
+    Distribuição geográfica da demanda (GEO-B5).
+
+    - `por_municipio`: total e encerrados por município da unidade de destino.
+    - `por_unidade`: unidades de destino com coordenadas + total de casos,
+      para plotar bolhas no mapa (Leaflet). Unidades sem lat/lng entram só na
+      contagem por município.
+    """
+    qs = _casos_filtrados(params)
+
+    por_municipio = [
+        {
+            "municipio": r["unidade_destino__municipio"] or "Não informado",
+            "total": r["total"],
+            "encerrados": r["encerrados"],
+        }
+        for r in qs.values("unidade_destino__municipio")
+        .annotate(
+            total=Count("id"),
+            encerrados=Count("id", filter=Q(estado=Caso.Estado.ENCERRADO)),
+        )
+        .order_by("-total")
+    ]
+
+    por_unidade = [
+        {
+            "unidade_id": r["unidade_destino"],
+            "nome": r["unidade_destino__nome"],
+            "tipo": r["unidade_destino__tipo"],
+            "municipio": r["unidade_destino__municipio"],
+            "latitude": float(r["unidade_destino__latitude"]),
+            "longitude": float(r["unidade_destino__longitude"]),
+            "total": r["total"],
+        }
+        for r in qs.filter(
+            unidade_destino__latitude__isnull=False,
+            unidade_destino__longitude__isnull=False,
+        )
+        .values(
+            "unidade_destino",
+            "unidade_destino__nome",
+            "unidade_destino__tipo",
+            "unidade_destino__municipio",
+            "unidade_destino__latitude",
+            "unidade_destino__longitude",
+        )
+        .annotate(total=Count("id"))
+        .order_by("-total")
+    ]
+
+    return {"por_municipio": por_municipio, "por_unidade": por_unidade}
 
 
 def serie_temporal(params):

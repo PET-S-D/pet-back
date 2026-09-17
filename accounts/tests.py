@@ -1,6 +1,7 @@
 from rest_framework import status
 from rest_framework.test import APITestCase
 from django.contrib.auth import get_user_model
+from .geo import haversine_km
 from .models import Unidade
 
 User = get_user_model()
@@ -298,3 +299,98 @@ class UnidadeGeoTests(APITestCase):
         )
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("maps_url", resp.data)
+
+
+class HaversineTests(APITestCase):
+    """GEO-B1: distância entre coordenadas."""
+
+    def test_mesmo_ponto_zero(self):
+        self.assertEqual(haversine_km(-9.66, -35.73, -9.66, -35.73), 0.0)
+
+    def test_distancia_conhecida(self):
+        # Maceió <-> Recife: ~200 km em linha reta.
+        d = haversine_km(-9.6498, -35.7089, -8.0476, -34.8770)
+        self.assertTrue(180 < d < 220, f"esperado ~200 km, veio {d}")
+
+
+class UnidadeProximasTests(APITestCase):
+    """GEO-B2: unidades mais próximas da origem."""
+
+    @classmethod
+    def setUpTestData(cls):
+        # Origem em Maceió (APS)
+        cls.origem = Unidade.objects.create(
+            nome="UBS Origem", tipo="APS", latitude="-9.6498", longitude="-35.7089"
+        )
+        # Perto (Maceió, CAPS) e longe (Recife, ambulatório)
+        cls.perto = Unidade.objects.create(
+            nome="CAPS Perto", tipo="CAPS", latitude="-9.6600", longitude="-35.7350"
+        )
+        cls.longe = Unidade.objects.create(
+            nome="Amb Longe",
+            tipo="AMBULATORIO",
+            latitude="-8.0476",
+            longitude="-34.8770",
+        )
+        cls.sem_coord = Unidade.objects.create(nome="Sem Coord", tipo="CAPS")
+
+    def test_ordena_por_distancia_e_exclui_aps_e_sem_coord(self):
+        self.client.force_authenticate(make_user("APS"))
+        data = self.client.get(
+            UNIDADES_URL + "proximas/", {"origem": self.origem.id}
+        ).data
+        nomes = [r["nome"] for r in data["resultados"]]
+        # exclui a origem, a APS e a sem coordenadas; perto antes de longe
+        self.assertEqual(nomes, ["CAPS Perto", "Amb Longe"])
+        self.assertIn("distancia_km", data["resultados"][0])
+        self.assertLess(
+            data["resultados"][0]["distancia_km"],
+            data["resultados"][1]["distancia_km"],
+        )
+
+    def test_filtro_por_tipo(self):
+        self.client.force_authenticate(make_user("APS"))
+        data = self.client.get(
+            UNIDADES_URL + "proximas/", {"origem": self.origem.id, "tipo": "CAPS"}
+        ).data
+        self.assertEqual([r["nome"] for r in data["resultados"]], ["CAPS Perto"])
+
+    def test_limite(self):
+        self.client.force_authenticate(make_user("APS"))
+        data = self.client.get(
+            UNIDADES_URL + "proximas/",
+            {"origem": self.origem.id, "limite": 1},
+        ).data
+        self.assertEqual(len(data["resultados"]), 1)
+
+    def test_origem_sem_coordenadas_400(self):
+        self.client.force_authenticate(make_user("APS"))
+        resp = self.client.get(
+            UNIDADES_URL + "proximas/", {"origem": self.sem_coord.id}
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_ponto_base_lat_lon(self):
+        self.client.force_authenticate(make_user("APS"))
+        data = self.client.get(
+            UNIDADES_URL + "proximas/", {"lat": "-9.6498", "lon": "-35.7089"}
+        ).data
+        # sem origem: inclui todas com coordenadas exceto APS
+        self.assertEqual(
+            [r["nome"] for r in data["resultados"]], ["CAPS Perto", "Amb Longe"]
+        )
+
+
+class UnidadeExportPdfTests(APITestCase):
+    """GEO-B7: exportação do diretório em PDF."""
+
+    @classmethod
+    def setUpTestData(cls):
+        Unidade.objects.create(nome="UBS Central", tipo="APS", municipio="Maceio")
+
+    def test_export_pdf(self):
+        self.client.force_authenticate(make_user("APS"))
+        resp = self.client.get(UNIDADES_URL + "export-pdf/")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertTrue(resp.content.startswith(b"%PDF"))

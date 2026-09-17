@@ -43,6 +43,22 @@ class SerieTemporalView(APIView):
         return Response({"meses": dados})
 
 
+class GeograficoView(APIView):
+    """
+    Distribuição geográfica da demanda (GEO-B5): casos por município e por
+    unidade de destino (com coordenadas, para o mapa). Mesmos filtros do
+    resumo + `?municipio=`. Restrito a GESTOR/ADMIN.
+    """
+
+    permission_classes = [IsAuthenticated, IsGestorOuAdmin]
+
+    def get(self, request):
+        p = request.query_params
+        return Response(
+            cache.get_or_set("geografico", p, lambda: metrics.geografico(p))
+        )
+
+
 class ExportCasosView(APIView):
     """
     Exporta os casos filtrados em CSV (padrão) ou XLSX (S9-03).

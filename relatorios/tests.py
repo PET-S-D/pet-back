@@ -207,3 +207,74 @@ class SerieTemporalTests(APITestCase):
     def test_temporal_aps_403(self):
         self.client.force_authenticate(self.aps)
         self.assertEqual(self.client.get("/api/relatorios/temporal/").status_code, 403)
+
+
+class GeograficoTests(APITestCase):
+    """Distribuição geográfica da demanda (GEO-B5/B6)."""
+
+    URL = "/api/relatorios/geografico/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(
+            nome="CAPS Maceio",
+            tipo=Unidade.Tipo.CAPS,
+            municipio="Maceio",
+            latitude="-9.65",
+            longitude="-35.73",
+        )
+        cls.amb = Unidade.objects.create(
+            nome="Amb Arapiraca",
+            tipo=Unidade.Tipo.AMBULATORIO,
+            municipio="Arapiraca",
+        )
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="g@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        # 2 casos p/ CAPS Maceio, 1 p/ Amb Arapiraca
+        for pront, destino in (("P1", cls.caps), ("P2", cls.caps), ("P3", cls.amb)):
+            Caso.objects.create(
+                prontuario=pront,
+                descricao="d",
+                unidade_origem=cls.ubs,
+                unidade_destino=destino,
+                criador=cls.aps,
+            )
+
+    def test_por_municipio(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get(self.URL).data
+        por_mun = {r["municipio"]: r["total"] for r in data["por_municipio"]}
+        self.assertEqual(por_mun["Maceio"], 2)
+        self.assertEqual(por_mun["Arapiraca"], 1)
+
+    def test_por_unidade_so_com_coordenadas(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get(self.URL).data
+        # apenas CAPS Maceio tem lat/lng
+        self.assertEqual(len(data["por_unidade"]), 1)
+        u = data["por_unidade"][0]
+        self.assertEqual(u["nome"], "CAPS Maceio")
+        self.assertEqual(u["total"], 2)
+        self.assertAlmostEqual(u["latitude"], -9.65, places=2)
+
+    def test_filtro_por_municipio(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get(self.URL, {"municipio": "arap"}).data
+        por_mun = {r["municipio"]: r["total"] for r in data["por_municipio"]}
+        self.assertEqual(por_mun, {"Arapiraca": 1})
+
+    def test_aps_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(self.client.get(self.URL).status_code, 403)

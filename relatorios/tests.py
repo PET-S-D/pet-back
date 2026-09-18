@@ -1,0 +1,280 @@
+from django.contrib.auth import get_user_model
+from rest_framework.test import APITestCase
+
+from accounts.models import Unidade
+from casos.models import Caso
+
+User = get_user_model()
+
+
+class RelatoriosTests(APITestCase):
+    """Agregadores de relatorios (S9-01/02/07)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.ambul = Unidade.objects.create(
+            nome="Ambulatorio X", tipo=Unidade.Tipo.AMBULATORIO
+        )
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="esp",
+            email="esp@t.com",
+            password="x",
+            first_name="Rafa",
+            last_name="M",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="g@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+
+        # 3 casos p/ CAPS: 1 aberto, 1 em discussao (esp atuou), 1 encerrado
+        cls.c1 = cls._caso("P1", cls.caps)
+        cls.c2 = cls._caso("P2", cls.caps, estado=Caso.Estado.EM_DISCUSSAO)
+        cls.c3 = cls._caso("P3", cls.caps, estado=Caso.Estado.ENCERRADO)
+        # 1 caso p/ ambulatorio, aberto
+        cls.c4 = cls._caso("P4", cls.ambul)
+
+    @classmethod
+    def _caso(cls, pront, destino, estado=None):
+        caso = Caso.objects.create(
+            prontuario=pront,
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=destino,
+            criador=cls.aps,
+        )
+        if estado:
+            caso._autor = cls.esp
+            caso.estado = estado
+            caso.save()
+        return caso
+
+    # ── Permissão ──────────────────────────────────────────────────────
+    def test_aps_nao_acessa_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(self.client.get("/api/relatorios/resumo/").status_code, 403)
+
+    def test_esp_nao_acessa_403(self):
+        self.client.force_authenticate(self.esp)
+        self.assertEqual(self.client.get("/api/relatorios/resumo/").status_code, 403)
+
+    def test_anonimo_401(self):
+        self.assertEqual(self.client.get("/api/relatorios/resumo/").status_code, 401)
+
+    # ── Resumo (S9-01) ─────────────────────────────────────────────────
+    def test_resumo_totais(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/resumo/").data
+        self.assertEqual(data["total"], 4)
+        self.assertEqual(data["encerrados"], 1)
+        self.assertEqual(data["abertos"], 3)  # aberto + em_discussao + aberto
+
+    def test_resumo_por_estado_e_unidade(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/resumo/").data
+        por_estado = {r["estado"]: r["total"] for r in data["por_estado"]}
+        self.assertEqual(por_estado.get("ABERTO"), 2)
+        self.assertEqual(por_estado.get("ENCERRADO"), 1)
+        por_unidade = {r["unidade"]: r["total"] for r in data["por_unidade_destino"]}
+        self.assertEqual(por_unidade["CAPS II"], 3)
+        self.assertEqual(por_unidade["Ambulatorio X"], 1)
+
+    def test_resumo_filtro_por_unidade(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get(
+            "/api/relatorios/resumo/", {"unidade": self.caps.id}
+        ).data
+        self.assertEqual(data["total"], 3)
+
+    def test_tempo_medio_encerramento_presente(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/resumo/").data
+        # ha 1 encerrado -> tempo medio nao nulo
+        self.assertIsNotNone(data["tempo_medio_encerramento_horas"])
+
+    # ── Produtividade (S9-02) ──────────────────────────────────────────
+    def test_produtividade_conta_casos_atendidos(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/produtividade/").data
+        linha = next(
+            p for p in data["profissionais"] if p["especialista_id"] == self.esp.id
+        )
+        # esp atuou em c2 (em_discussao) e c3 (encerrado)
+        self.assertEqual(linha["casos_atendidos"], 2)
+        self.assertEqual(linha["unidade"], "CAPS II")
+
+
+class ExportTests(APITestCase):
+    """Exportacao CSV/XLSX (S9-03)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="g@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        Caso.objects.create(
+            prontuario="P1",
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    URL = "/api/relatorios/casos/export/"
+
+    def test_csv_gestor(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/csv", resp["Content-Type"])
+        conteudo = b"".join(resp.streaming_content).decode("utf-8")
+        self.assertIn("Prontuário", conteudo)
+        self.assertIn("P1", conteudo)
+
+    def test_xlsx_gestor(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL, {"formato": "xlsx"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("spreadsheetml", resp["Content-Type"])
+        self.assertTrue(len(resp.content) > 0)
+
+    def test_export_aps_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(self.client.get(self.URL).status_code, 403)
+
+
+class SerieTemporalTests(APITestCase):
+    """Serie temporal de casos por mes (S9-05)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="g@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        for p in ("A", "B", "C"):
+            Caso.objects.create(
+                prontuario=p,
+                descricao="d",
+                unidade_origem=cls.ubs,
+                unidade_destino=cls.caps,
+                criador=cls.aps,
+            )
+
+    def test_temporal_gestor(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get("/api/relatorios/temporal/").data
+        self.assertIn("meses", data)
+        total = sum(m["total"] for m in data["meses"])
+        self.assertEqual(total, 3)
+
+    def test_temporal_aps_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(self.client.get("/api/relatorios/temporal/").status_code, 403)
+
+
+class GeograficoTests(APITestCase):
+    """Distribuição geográfica da demanda (GEO-B5/B6)."""
+
+    URL = "/api/relatorios/geografico/"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(
+            nome="CAPS Maceio",
+            tipo=Unidade.Tipo.CAPS,
+            municipio="Maceio",
+            latitude="-9.65",
+            longitude="-35.73",
+        )
+        cls.amb = Unidade.objects.create(
+            nome="Amb Arapiraca",
+            tipo=Unidade.Tipo.AMBULATORIO,
+            municipio="Arapiraca",
+        )
+        cls.aps = User.objects.create_user(
+            username="aps",
+            email="aps@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor",
+            email="g@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        # 2 casos p/ CAPS Maceio, 1 p/ Amb Arapiraca
+        for pront, destino in (("P1", cls.caps), ("P2", cls.caps), ("P3", cls.amb)):
+            Caso.objects.create(
+                prontuario=pront,
+                descricao="d",
+                unidade_origem=cls.ubs,
+                unidade_destino=destino,
+                criador=cls.aps,
+            )
+
+    def test_por_municipio(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get(self.URL).data
+        por_mun = {r["municipio"]: r["total"] for r in data["por_municipio"]}
+        self.assertEqual(por_mun["Maceio"], 2)
+        self.assertEqual(por_mun["Arapiraca"], 1)
+
+    def test_por_unidade_so_com_coordenadas(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get(self.URL).data
+        # apenas CAPS Maceio tem lat/lng
+        self.assertEqual(len(data["por_unidade"]), 1)
+        u = data["por_unidade"][0]
+        self.assertEqual(u["nome"], "CAPS Maceio")
+        self.assertEqual(u["total"], 2)
+        self.assertAlmostEqual(u["latitude"], -9.65, places=2)
+
+    def test_filtro_por_municipio(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get(self.URL, {"municipio": "arap"}).data
+        por_mun = {r["municipio"]: r["total"] for r in data["por_municipio"]}
+        self.assertEqual(por_mun, {"Arapiraca": 1})
+
+    def test_aps_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(self.client.get(self.URL).status_code, 403)

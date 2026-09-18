@@ -1,0 +1,280 @@
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+
+
+class Caso(models.Model):
+    """
+    Caso de matriciamento (RF05).
+
+    Representa a solicitação de apoio que um profissional da Atenção
+    Primária (APS) abre para uma unidade de Atenção Especializada. O caso
+    percorre uma máquina de estados (ver `Estado`) do momento em que é
+    aberto até o encerramento ou recusa.
+
+    LGPD: o campo `prontuario` guarda apenas o identificador do prontuário
+    do paciente (referência), não dados clínicos ou pessoais diretos. A
+    descrição clínica deve evitar dados identificáveis sempre que possível.
+    """
+
+    class Estado(models.TextChoices):
+        ABERTO = "ABERTO", "Aberto"
+        EM_DISCUSSAO = "EM_DISCUSSAO", "Em discussão"
+        AGUARDANDO_REUNIAO = "AGUARDANDO_REUNIAO", "Aguardando reunião"
+        AGUARDANDO_COMPLEMENTO = (
+            "AGUARDANDO_COMPLEMENTO",
+            "Aguardando complemento",
+        )
+        ENCERRADO = "ENCERRADO", "Encerrado"
+        RECUSADO = "RECUSADO", "Recusado"
+
+    prontuario = models.CharField(
+        max_length=50,
+        verbose_name="Prontuário",
+        help_text="Identificador do prontuário do paciente (referência).",
+    )
+
+    descricao = models.TextField(
+        verbose_name="Descrição",
+        help_text="Descrição clínica do caso para discussão com o especialista.",
+    )
+
+    unidade_origem = models.ForeignKey(
+        "accounts.Unidade",
+        on_delete=models.PROTECT,
+        related_name="casos_originados",
+        verbose_name="Unidade de origem",
+        help_text="Unidade da APS que abriu o caso.",
+    )
+
+    unidade_destino = models.ForeignKey(
+        "accounts.Unidade",
+        on_delete=models.PROTECT,
+        related_name="casos_recebidos",
+        verbose_name="Unidade de destino",
+        help_text="Unidade especializada que recebe o caso.",
+    )
+
+    criador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="casos_criados",
+        verbose_name="Criador",
+        help_text="Profissional APS que abriu o caso.",
+    )
+
+    estado = models.CharField(
+        max_length=25,
+        choices=Estado.choices,
+        default=Estado.ABERTO,
+        verbose_name="Estado",
+        help_text="Etapa atual do caso na máquina de estados.",
+    )
+
+    parecer_final = models.TextField(
+        blank=True,
+        verbose_name="Parecer final",
+        help_text="Laudo/parecer do especialista, obrigatório no encerramento (S8-01).",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Criado em",
+    )
+    updated_at = models.DateTimeField(
+        auto_now=True,
+        verbose_name="Atualizado em",
+    )
+
+    class Meta:
+        verbose_name = "Caso"
+        verbose_name_plural = "Casos"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Caso #{self.pk} — {self.get_estado_display()}"
+
+
+class CasoHistorico(models.Model):
+    """
+    Registro de auditoria das mudanças de estado de um caso (RF05 / LGPD).
+
+    Cada linha guarda a transição (estado anterior → novo), quem realizou a
+    ação e quando. É criado automaticamente por signals sempre que um Caso é
+    aberto ou muda de estado — nunca manualmente pela API.
+    """
+
+    caso = models.ForeignKey(
+        "casos.Caso",
+        on_delete=models.CASCADE,
+        related_name="historico",
+        verbose_name="Caso",
+    )
+
+    estado_anterior = models.CharField(
+        max_length=25,
+        choices=Caso.Estado.choices,
+        blank=True,
+        verbose_name="Estado anterior",
+        help_text="Vazio quando o caso é aberto (não há estado anterior).",
+    )
+
+    estado_novo = models.CharField(
+        max_length=25,
+        choices=Caso.Estado.choices,
+        verbose_name="Estado novo",
+    )
+
+    motivo = models.TextField(
+        blank=True,
+        verbose_name="Motivo",
+        help_text="Justificativa da ação (obrigatória em recusa e pedido de complemento).",
+    )
+
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="acoes_historico",
+        verbose_name="Autor",
+        help_text="Profissional que realizou a ação (nulo se automática).",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Registrado em",
+    )
+
+    class Meta:
+        verbose_name = "Histórico de caso"
+        verbose_name_plural = "Históricos de casos"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        origem = self.estado_anterior or "∅"
+        return f"Caso #{self.caso_id}: {origem} → {self.estado_novo}"
+
+
+class Comentario(models.Model):
+    """
+    Comentário de discussão em um caso (S3-02).
+
+    Registra a conversa entre a APS e o especialista ao longo do caso. Não
+    substitui o histórico de estados (CasoHistorico) — é a camada de diálogo.
+    """
+
+    caso = models.ForeignKey(
+        "casos.Caso",
+        on_delete=models.CASCADE,
+        related_name="comentarios",
+        verbose_name="Caso",
+    )
+
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="comentarios",
+        verbose_name="Autor",
+    )
+
+    texto = models.TextField(verbose_name="Texto")
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Comentado em",
+    )
+
+    class Meta:
+        verbose_name = "Comentário"
+        verbose_name_plural = "Comentários"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Comentário de {self.autor} no caso #{self.caso_id}"
+
+
+class Mensagem(models.Model):
+    """
+    Mensagem de chat vinculada a um caso (S5-01).
+
+    Diferente do Comentario (registro de discussão assíncrona), a Mensagem é a
+    conversa em tempo real entre os participantes do caso. `lida_por` registra
+    quem já visualizou cada mensagem, para o indicador de não lidas.
+    """
+
+    caso = models.ForeignKey(
+        "casos.Caso",
+        on_delete=models.CASCADE,
+        related_name="mensagens",
+        verbose_name="Caso",
+    )
+
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="mensagens",
+        verbose_name="Autor",
+    )
+
+    texto = models.TextField(verbose_name="Texto")
+
+    lida_por = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="mensagens_lidas",
+        verbose_name="Lida por",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Enviada em")
+
+    class Meta:
+        verbose_name = "Mensagem"
+        verbose_name_plural = "Mensagens"
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Mensagem de {self.autor} no caso #{self.caso_id}"
+
+
+class Feedback(models.Model):
+    """
+    Avaliação da APS após o encerramento do caso (S8-02).
+
+    A APS que abriu o caso dá uma nota (1–5) e um comentário opcional sobre o
+    matriciamento recebido. Uma avaliação por caso.
+    """
+
+    caso = models.OneToOneField(
+        "casos.Caso",
+        on_delete=models.CASCADE,
+        related_name="feedback",
+        verbose_name="Caso",
+    )
+
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="feedbacks",
+        verbose_name="Autor",
+    )
+
+    nota = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        verbose_name="Nota (1 a 5)",
+    )
+
+    comentario = models.TextField(blank=True, verbose_name="Comentário")
+
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Avaliado em")
+
+    class Meta:
+        verbose_name = "Feedback"
+        verbose_name_plural = "Feedbacks"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Feedback do caso #{self.caso_id}: {self.nota}/5"

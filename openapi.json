@@ -1,0 +1,2487 @@
+{
+    "openapi": "3.0.3",
+    "info": {
+        "title": "Matrici@mente API",
+        "version": "1.0.0",
+        "description": "API do sistema de matriciamento (autenticação, usuários, casos)."
+    },
+    "paths": {
+        "/api/auth/login/": {
+            "post": {
+                "operationId": "api_auth_login_create",
+                "description": "Takes a set of user credentials and returns an access and refresh JSON web\ntoken pair to prove the authentication of those credentials.",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenObtainPair"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenObtainPair"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenObtainPair"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenObtainPair"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/me/": {
+            "get": {
+                "operationId": "api_auth_me_retrieve",
+                "description": "Retorna os dados do usuário autenticado no momento.",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/refresh/": {
+            "post": {
+                "operationId": "api_auth_refresh_create",
+                "description": "Takes a refresh type JSON web token and returns an access type JSON web\ntoken if the refresh token is valid.",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRefresh"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRefresh"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRefresh"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenRefresh"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/unidades/": {
+            "get": {
+                "operationId": "api_auth_unidades_list",
+                "description": "Listagem de unidades — qualquer autenticado.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Um número de página dentro do conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedUnidadeList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/unidades/{id}/": {
+            "get": {
+                "operationId": "api_auth_unidades_retrieve",
+                "description": "Listagem de unidades — qualquer autenticado.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Unidade.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Unidade"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/users/": {
+            "get": {
+                "operationId": "api_auth_users_list",
+                "description": "CRUD de usuários — restrito a ADMIN (S1-03).",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Um número de página dentro do conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "search",
+                        "required": false,
+                        "in": "query",
+                        "description": "Um termo de busca.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedUserList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_auth_users_create",
+                "description": "CRUD de usuários — restrito a ADMIN (S1-03).",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/User"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/User"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/User"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/auth/users/{id}/": {
+            "get": {
+                "operationId": "api_auth_users_retrieve",
+                "description": "CRUD de usuários — restrito a ADMIN (S1-03).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Usuário.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "api_auth_users_update",
+                "description": "CRUD de usuários — restrito a ADMIN (S1-03).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Usuário.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/User"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/User"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/User"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "api_auth_users_partial_update",
+                "description": "CRUD de usuários — restrito a ADMIN (S1-03).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Usuário.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedUser"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedUser"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedUser"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "api_auth_users_destroy",
+                "description": "CRUD de usuários — restrito a ADMIN (S1-03).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Usuário.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/casos/": {
+            "get": {
+                "operationId": "api_casos_list",
+                "description": "Endpoints de casos de matriciamento.\n\n- `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.\n- `GET /api/casos/` (S2-03): lista casos com escopo por perfil,\n  filtros (estado, unidade, data) e paginação.\n- `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de\n  histórico. O escopo por perfil vale aqui também (fora do escopo → 404).\n- `POST /api/casos/{id}/transicao/` (S3-01): muda o estado do caso\n  respeitando a máquina de estados e o papel do usuário no caso.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Um número de página dentro do conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedCasoList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_casos_create",
+                "description": "Endpoints de casos de matriciamento.\n\n- `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.\n- `GET /api/casos/` (S2-03): lista casos com escopo por perfil,\n  filtros (estado, unidade, data) e paginação.\n- `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de\n  histórico. O escopo por perfil vale aqui também (fora do escopo → 404).\n- `POST /api/casos/{id}/transicao/` (S3-01): muda o estado do caso\n  respeitando a máquina de estados e o papel do usuário no caso.",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/casos/{id}/": {
+            "get": {
+                "operationId": "api_casos_retrieve",
+                "description": "Endpoints de casos de matriciamento.\n\n- `POST /api/casos/` (S2-02): cria caso — apenas perfil APS.\n- `GET /api/casos/` (S2-03): lista casos com escopo por perfil,\n  filtros (estado, unidade, data) e paginação.\n- `GET /api/casos/{id}/` (S2-07): detalhe do caso com timeline de\n  histórico. O escopo por perfil vale aqui também (fora do escopo → 404).\n- `POST /api/casos/{id}/transicao/` (S3-01): muda o estado do caso\n  respeitando a máquina de estados e o papel do usuário no caso.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CasoDetail"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/casos/{id}/comentarios/": {
+            "get": {
+                "operationId": "api_casos_comentarios_retrieve",
+                "description": "Discussão do caso (S3-02).\n\nGET lista os comentários em ordem cronológica (quem enxerga o caso).\nPOST adiciona um comentário — restrito aos participantes do caso\n(criador APS ou especialista da unidade de destino).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_casos_comentarios_create",
+                "description": "Discussão do caso (S3-02).\n\nGET lista os comentários em ordem cronológica (quem enxerga o caso).\nPOST adiciona um comentário — restrito aos participantes do caso\n(criador APS ou especialista da unidade de destino).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/casos/{id}/feedback/": {
+            "get": {
+                "operationId": "api_casos_feedback_retrieve",
+                "description": "Avaliação do caso pela APS (S8-02).\n\nGET devolve a avaliação (ou vazio). POST registra a nota (1–5) e o\ncomentário — só a APS que abriu o caso, só após o encerramento e uma\núnica vez.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_casos_feedback_create",
+                "description": "Avaliação do caso pela APS (S8-02).\n\nGET devolve a avaliação (ou vazio). POST registra a nota (1–5) e o\ncomentário — só a APS que abriu o caso, só após o encerramento e uma\núnica vez.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/casos/{id}/mensagens/": {
+            "get": {
+                "operationId": "api_casos_mensagens_retrieve",
+                "description": "Chat do caso (S5-01).\n\nGET lista as mensagens em ordem cronológica; POST envia uma mensagem.\nRestrito aos participantes do caso (criador APS ou especialista do\ndestino) — quem não participa recebe 403.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_casos_mensagens_create",
+                "description": "Chat do caso (S5-01).\n\nGET lista as mensagens em ordem cronológica; POST envia uma mensagem.\nRestrito aos participantes do caso (criador APS ou especialista do\ndestino) — quem não participa recebe 403.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/casos/{id}/mensagens/marcar-lidas/": {
+            "post": {
+                "operationId": "api_casos_mensagens_marcar_lidas_create",
+                "description": "Marca como lidas (pelo usuário atual) todas as mensagens do caso.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/casos/{id}/pdf/": {
+            "get": {
+                "operationId": "api_casos_pdf_retrieve",
+                "description": "Exporta o caso em PDF com identidade visual (S8-03).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/casos/{id}/transicao/": {
+            "post": {
+                "operationId": "api_casos_transicao_create",
+                "description": "Muda o estado do caso (S3-01).\n\nValida a transição contra a máquina de estados e o papel do usuário\nno caso. Transição não permitida → 403. Estados de recusa e pedido de\ncomplemento exigem `motivo` → 400 se ausente. A mudança é auditada\nautomaticamente (CasoHistorico) com autor e motivo.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Um valor inteiro único que identifica este Caso.",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Caso"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Caso"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/google/auth-url/": {
+            "get": {
+                "operationId": "api_google_auth_url_retrieve",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/google/callback/": {
+            "post": {
+                "operationId": "api_google_callback_create",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/google/disconnect/": {
+            "post": {
+                "operationId": "api_google_disconnect_create",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/google/status/": {
+            "get": {
+                "operationId": "api_google_status_retrieve",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/notificacoes/": {
+            "get": {
+                "operationId": "api_notificacoes_list",
+                "description": "Notificações do usuário autenticado (S4-01).\n\n- `GET /api/notificacoes/` — lista as próprias notificações (paginado,\n  mais recentes primeiro). Filtro opcional `?lida=false`.\n- `PATCH /api/notificacoes/{id}/` — marca como lida.\n- `POST /api/notificacoes/marcar-todas-lidas/` — marca todas como lidas.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Um número de página dentro do conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedNotificacaoList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/notificacoes/{id}/": {
+            "patch": {
+                "operationId": "api_notificacoes_partial_update",
+                "description": "Notificações do usuário autenticado (S4-01).\n\n- `GET /api/notificacoes/` — lista as próprias notificações (paginado,\n  mais recentes primeiro). Filtro opcional `?lida=false`.\n- `PATCH /api/notificacoes/{id}/` — marca como lida.\n- `POST /api/notificacoes/marcar-todas-lidas/` — marca todas como lidas.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedNotificacao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedNotificacao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedNotificacao"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Notificacao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/notificacoes/marcar-todas-lidas/": {
+            "post": {
+                "operationId": "api_notificacoes_marcar_todas_lidas_create",
+                "description": "Notificações do usuário autenticado (S4-01).\n\n- `GET /api/notificacoes/` — lista as próprias notificações (paginado,\n  mais recentes primeiro). Filtro opcional `?lida=false`.\n- `PATCH /api/notificacoes/{id}/` — marca como lida.\n- `POST /api/notificacoes/marcar-todas-lidas/` — marca todas como lidas.",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Notificacao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Notificacao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Notificacao"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Notificacao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/relatorios/casos/export/": {
+            "get": {
+                "operationId": "api_relatorios_casos_export_retrieve",
+                "description": "Exporta os casos filtrados em CSV (padrão) ou XLSX (S9-03).\n`?formato=csv|xlsx` + os mesmos filtros do resumo. GESTOR/ADMIN.",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/relatorios/produtividade/": {
+            "get": {
+                "operationId": "api_relatorios_produtividade_retrieve",
+                "description": "Produtividade por especialista (S9-02). Restrito a GESTOR/ADMIN.",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/relatorios/resumo/": {
+            "get": {
+                "operationId": "api_relatorios_resumo_retrieve",
+                "description": "Resumo gerencial (S9-01): totais, casos por estado, por unidade de destino\ne tempo médio de encerramento. Filtros: `?de=`, `?ate=`, `?unidade=`,\n`?perfil=`. Restrito a GESTOR/ADMIN.",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/relatorios/temporal/": {
+            "get": {
+                "operationId": "api_relatorios_temporal_retrieve",
+                "description": "Casos por mês (aberturas e encerramentos) para os gráficos (S9-05).",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        },
+        "/api/reunioes/": {
+            "get": {
+                "operationId": "api_reunioes_list",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "in": "query",
+                        "description": "Um número de página dentro do conjunto de resultados paginado.",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PaginatedReuniaoList"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "api_reunioes_create",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reuniao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/reunioes/{id}/": {
+            "get": {
+                "operationId": "api_reunioes_retrieve",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reuniao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "put": {
+                "operationId": "api_reunioes_update",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Reuniao"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reuniao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "api_reunioes_partial_update",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedReuniao"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedReuniao"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedReuniao"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Reuniao"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "api_reunioes_destroy",
+                "description": "CRUD de reuniões (S6-01).\n\nCada usuário vê e gerencia as reuniões das quais participa. Criar uma\nreunião exige ser participante do caso (criador APS ou especialista do\ndestino). Filtros opcionais: `?caso=<id>`, `?de=YYYY-MM-DD`,\n`?ate=YYYY-MM-DD` (para a agenda pessoal — S6-05).",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No response body"
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "BlankEnum": {
+                "enum": [
+                    ""
+                ]
+            },
+            "Caso": {
+                "type": "object",
+                "description": "Serializer do Caso.\n\nNa criação (S2-02) o cliente informa apenas `prontuario`, `descricao` e\n`unidade_destino`. O `criador`, a `unidade_origem` e o `estado` inicial\nsão definidos pela view/model — por isso são somente-leitura aqui.\n\nOs campos `*_detail`, `criador_nome` e `estado_display` são somente-leitura\ne existem para a listagem (S2-03) e as telas do front-end.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "prontuario": {
+                        "type": "string",
+                        "title": "Prontuário",
+                        "description": "Identificador do prontuário do paciente (referência).",
+                        "maxLength": 50
+                    },
+                    "descricao": {
+                        "type": "string",
+                        "title": "Descrição",
+                        "description": "Descrição clínica do caso para discussão com o especialista."
+                    },
+                    "unidade_origem": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "title": "Unidade de origem",
+                        "description": "Unidade da APS que abriu o caso."
+                    },
+                    "unidade_origem_detail": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Unidade"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "unidade_destino": {
+                        "type": "integer",
+                        "title": "Unidade de destino",
+                        "description": "Unidade especializada que recebe o caso."
+                    },
+                    "unidade_destino_detail": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Unidade"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "criador": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Profissional APS que abriu o caso."
+                    },
+                    "criador_nome": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "estado": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/EstadoEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "Etapa atual do caso na máquina de estados.\n\n* `ABERTO` - Aberto\n* `EM_DISCUSSAO` - Em discussão\n* `AGUARDANDO_REUNIAO` - Aguardando reunião\n* `AGUARDANDO_COMPLEMENTO` - Aguardando complemento\n* `ENCERRADO` - Encerrado\n* `RECUSADO` - Recusado"
+                    },
+                    "estado_display": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "parecer_final": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Laudo/parecer do especialista, obrigatório no encerramento (S8-01)."
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criado em"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Atualizado em"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "criador",
+                    "criador_nome",
+                    "descricao",
+                    "estado",
+                    "estado_display",
+                    "id",
+                    "parecer_final",
+                    "prontuario",
+                    "unidade_destino",
+                    "unidade_destino_detail",
+                    "unidade_origem",
+                    "unidade_origem_detail",
+                    "updated_at"
+                ]
+            },
+            "CasoDetail": {
+                "type": "object",
+                "description": "Caso com a timeline de histórico embutida (usado no retrieve).",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "prontuario": {
+                        "type": "string",
+                        "title": "Prontuário",
+                        "description": "Identificador do prontuário do paciente (referência).",
+                        "maxLength": 50
+                    },
+                    "descricao": {
+                        "type": "string",
+                        "title": "Descrição",
+                        "description": "Descrição clínica do caso para discussão com o especialista."
+                    },
+                    "unidade_origem": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "title": "Unidade de origem",
+                        "description": "Unidade da APS que abriu o caso."
+                    },
+                    "unidade_origem_detail": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Unidade"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "unidade_destino": {
+                        "type": "integer",
+                        "title": "Unidade de destino",
+                        "description": "Unidade especializada que recebe o caso."
+                    },
+                    "unidade_destino_detail": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Unidade"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "criador": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Profissional APS que abriu o caso."
+                    },
+                    "criador_nome": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "estado": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/EstadoEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "Etapa atual do caso na máquina de estados.\n\n* `ABERTO` - Aberto\n* `EM_DISCUSSAO` - Em discussão\n* `AGUARDANDO_REUNIAO` - Aguardando reunião\n* `AGUARDANDO_COMPLEMENTO` - Aguardando complemento\n* `ENCERRADO` - Encerrado\n* `RECUSADO` - Recusado"
+                    },
+                    "estado_display": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "parecer_final": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Laudo/parecer do especialista, obrigatório no encerramento (S8-01)."
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criado em"
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Atualizado em"
+                    },
+                    "historico": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/CasoHistorico"
+                        },
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "criador",
+                    "criador_nome",
+                    "descricao",
+                    "estado",
+                    "estado_display",
+                    "historico",
+                    "id",
+                    "parecer_final",
+                    "prontuario",
+                    "unidade_destino",
+                    "unidade_destino_detail",
+                    "unidade_origem",
+                    "unidade_origem_detail",
+                    "updated_at"
+                ]
+            },
+            "CasoHistorico": {
+                "type": "object",
+                "description": "Uma entrada da timeline de auditoria de um caso (S2-07).",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "estado_anterior": {
+                        "description": "Vazio quando o caso é aberto (não há estado anterior).\n\n* `ABERTO` - Aberto\n* `EM_DISCUSSAO` - Em discussão\n* `AGUARDANDO_REUNIAO` - Aguardando reunião\n* `AGUARDANDO_COMPLEMENTO` - Aguardando complemento\n* `ENCERRADO` - Encerrado\n* `RECUSADO` - Recusado",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/EstadoEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            }
+                        ]
+                    },
+                    "estado_anterior_display": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "estado_novo": {
+                        "$ref": "#/components/schemas/EstadoEnum"
+                    },
+                    "estado_novo_display": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "motivo": {
+                        "type": "string",
+                        "description": "Justificativa da ação (obrigatória em recusa e pedido de complemento)."
+                    },
+                    "autor": {
+                        "type": "integer",
+                        "nullable": true,
+                        "description": "Profissional que realizou a ação (nulo se automática)."
+                    },
+                    "autor_nome": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Registrado em"
+                    }
+                },
+                "required": [
+                    "autor_nome",
+                    "created_at",
+                    "estado_anterior_display",
+                    "estado_novo",
+                    "estado_novo_display",
+                    "id"
+                ]
+            },
+            "EstadoEnum": {
+                "enum": [
+                    "ABERTO",
+                    "EM_DISCUSSAO",
+                    "AGUARDANDO_REUNIAO",
+                    "AGUARDANDO_COMPLEMENTO",
+                    "ENCERRADO",
+                    "RECUSADO"
+                ],
+                "type": "string",
+                "description": "* `ABERTO` - Aberto\n* `EM_DISCUSSAO` - Em discussão\n* `AGUARDANDO_REUNIAO` - Aguardando reunião\n* `AGUARDANDO_COMPLEMENTO` - Aguardando complemento\n* `ENCERRADO` - Encerrado\n* `RECUSADO` - Recusado"
+            },
+            "Notificacao": {
+                "type": "object",
+                "description": "Serializer de notificação. Só `lida` é editável (marcar como lida).",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "tipo": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificacaoTipoEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "tipo_display": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "payload": {
+                        "readOnly": true,
+                        "title": "Dados",
+                        "description": "Dados para a UI montar a mensagem e o link (ex.: caso_id)."
+                    },
+                    "lida": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criada em"
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "id",
+                    "payload",
+                    "tipo",
+                    "tipo_display"
+                ]
+            },
+            "NotificacaoTipoEnum": {
+                "enum": [
+                    "CASO_CRIADO",
+                    "TRANSICAO",
+                    "COMENTARIO",
+                    "LEMBRETE_REUNIAO",
+                    "FEEDBACK"
+                ],
+                "type": "string",
+                "description": "* `CASO_CRIADO` - Caso criado\n* `TRANSICAO` - Mudança de estado\n* `COMENTARIO` - Novo comentário\n* `LEMBRETE_REUNIAO` - Lembrete de reunião\n* `FEEDBACK` - Solicitação de avaliação"
+            },
+            "PaginatedCasoList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Caso"
+                        }
+                    }
+                }
+            },
+            "PaginatedNotificacaoList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Notificacao"
+                        }
+                    }
+                }
+            },
+            "PaginatedReuniaoList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Reuniao"
+                        }
+                    }
+                }
+            },
+            "PaginatedUnidadeList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Unidade"
+                        }
+                    }
+                }
+            },
+            "PaginatedUserList": {
+                "type": "object",
+                "required": [
+                    "count",
+                    "results"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 123
+                    },
+                    "next": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=4"
+                    },
+                    "previous": {
+                        "type": "string",
+                        "nullable": true,
+                        "format": "uri",
+                        "example": "http://api.example.org/accounts/?page=2"
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/User"
+                        }
+                    }
+                }
+            },
+            "ParticipanteResumo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "nome": {
+                        "type": "string"
+                    },
+                    "perfil": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "nome",
+                    "perfil"
+                ]
+            },
+            "PatchedNotificacao": {
+                "type": "object",
+                "description": "Serializer de notificação. Só `lida` é editável (marcar como lida).",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "tipo": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificacaoTipoEnum"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "tipo_display": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "payload": {
+                        "readOnly": true,
+                        "title": "Dados",
+                        "description": "Dados para a UI montar a mensagem e o link (ex.: caso_id)."
+                    },
+                    "lida": {
+                        "type": "boolean"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criada em"
+                    }
+                }
+            },
+            "PatchedReuniao": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "caso": {
+                        "type": "integer"
+                    },
+                    "caso_prontuario": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "data_hora": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Data e hora"
+                    },
+                    "duracao_minutos": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "title": "Duração (min)"
+                    },
+                    "fim": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "link": {
+                        "type": "string",
+                        "format": "uri",
+                        "title": "Link da reunião",
+                        "maxLength": 200
+                    },
+                    "pauta": {
+                        "type": "string"
+                    },
+                    "participantes": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "participantes_detail": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ParticipanteResumo"
+                        },
+                        "readOnly": true
+                    },
+                    "criado_por": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "criado_por_nome": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criada em"
+                    }
+                }
+            },
+            "PatchedUser": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "username": {
+                        "type": "string",
+                        "title": "Usuário",
+                        "description": "Obrigatório. 150 caracteres ou menos. Letras, números e @/./+/-/_ apenas.",
+                        "pattern": "^[\\w.@+-]+$",
+                        "maxLength": 150
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "title": "E-mail",
+                        "description": "Usado como identificador de login.",
+                        "maxLength": 254
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "title": "Primeiro nome",
+                        "maxLength": 150
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "title": "Último nome",
+                        "maxLength": 150
+                    },
+                    "perfil": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/PerfilEnum"
+                            }
+                        ],
+                        "title": "Perfil de acesso",
+                        "description": "Define as permissões e o fluxo do profissional na plataforma.\n\n* `APS` - Profissional APS\n* `ESPECIALIZADO` - Profissional Especializado\n* `GESTOR` - Gestor / Supervisor\n* `ADMIN` - Administrador do Sistema"
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "title": "Ativo",
+                        "description": "Indica que o usuário será tratado como ativo. Ao invés de excluir contas de usuário, desmarque isso."
+                    },
+                    "unidade": {
+                        "type": "integer",
+                        "nullable": true,
+                        "title": "Unidade de vínculo",
+                        "description": "Unidade de saúde à qual o profissional está vinculado (RF03)."
+                    },
+                    "unidade_detail": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Unidade"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "receber_emails": {
+                        "type": "boolean",
+                        "title": "Receber e-mails de eventos críticos",
+                        "description": "Opt-in: quando marcado, o profissional recebe e-mails de eventos críticos (caso criado e recusa/encerramento de caso) (S4-06)."
+                    },
+                    "password": {
+                        "type": "string",
+                        "writeOnly": true
+                    }
+                }
+            },
+            "PerfilEnum": {
+                "enum": [
+                    "APS",
+                    "ESPECIALIZADO",
+                    "GESTOR",
+                    "ADMIN"
+                ],
+                "type": "string",
+                "description": "* `APS` - Profissional APS\n* `ESPECIALIZADO` - Profissional Especializado\n* `GESTOR` - Gestor / Supervisor\n* `ADMIN` - Administrador do Sistema"
+            },
+            "Reuniao": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "caso": {
+                        "type": "integer"
+                    },
+                    "caso_prontuario": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "data_hora": {
+                        "type": "string",
+                        "format": "date-time",
+                        "title": "Data e hora"
+                    },
+                    "duracao_minutos": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "title": "Duração (min)"
+                    },
+                    "fim": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "link": {
+                        "type": "string",
+                        "format": "uri",
+                        "title": "Link da reunião",
+                        "maxLength": 200
+                    },
+                    "pauta": {
+                        "type": "string"
+                    },
+                    "participantes": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "participantes_detail": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ParticipanteResumo"
+                        },
+                        "readOnly": true
+                    },
+                    "criado_por": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true
+                    },
+                    "criado_por_nome": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true,
+                        "title": "Criada em"
+                    }
+                },
+                "required": [
+                    "caso",
+                    "caso_prontuario",
+                    "created_at",
+                    "criado_por",
+                    "criado_por_nome",
+                    "data_hora",
+                    "fim",
+                    "id",
+                    "participantes_detail"
+                ]
+            },
+            "TokenObtainPair": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "writeOnly": true
+                    },
+                    "password": {
+                        "type": "string",
+                        "writeOnly": true
+                    },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "refresh": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "access",
+                    "email",
+                    "password",
+                    "refresh"
+                ]
+            },
+            "TokenRefresh": {
+                "type": "object",
+                "properties": {
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "refresh": {
+                        "type": "string",
+                        "writeOnly": true
+                    }
+                },
+                "required": [
+                    "access",
+                    "refresh"
+                ]
+            },
+            "Unidade": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "nome": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "tipo": {
+                        "$ref": "#/components/schemas/UnidadeTipoEnum"
+                    },
+                    "municipio": {
+                        "type": "string",
+                        "title": "Município",
+                        "maxLength": 100
+                    }
+                },
+                "required": [
+                    "id",
+                    "nome",
+                    "tipo"
+                ]
+            },
+            "UnidadeTipoEnum": {
+                "enum": [
+                    "APS",
+                    "CAPS",
+                    "AMBULATORIO"
+                ],
+                "type": "string",
+                "description": "* `APS` - Atenção Primária à Saúde\n* `CAPS` - Centro de Atenção Psicossocial\n* `AMBULATORIO` - Ambulatório"
+            },
+            "User": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "username": {
+                        "type": "string",
+                        "title": "Usuário",
+                        "description": "Obrigatório. 150 caracteres ou menos. Letras, números e @/./+/-/_ apenas.",
+                        "pattern": "^[\\w.@+-]+$",
+                        "maxLength": 150
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "title": "E-mail",
+                        "description": "Usado como identificador de login.",
+                        "maxLength": 254
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "title": "Primeiro nome",
+                        "maxLength": 150
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "title": "Último nome",
+                        "maxLength": 150
+                    },
+                    "perfil": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/PerfilEnum"
+                            }
+                        ],
+                        "title": "Perfil de acesso",
+                        "description": "Define as permissões e o fluxo do profissional na plataforma.\n\n* `APS` - Profissional APS\n* `ESPECIALIZADO` - Profissional Especializado\n* `GESTOR` - Gestor / Supervisor\n* `ADMIN` - Administrador do Sistema"
+                    },
+                    "is_active": {
+                        "type": "boolean",
+                        "title": "Ativo",
+                        "description": "Indica que o usuário será tratado como ativo. Ao invés de excluir contas de usuário, desmarque isso."
+                    },
+                    "unidade": {
+                        "type": "integer",
+                        "nullable": true,
+                        "title": "Unidade de vínculo",
+                        "description": "Unidade de saúde à qual o profissional está vinculado (RF03)."
+                    },
+                    "unidade_detail": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Unidade"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "receber_emails": {
+                        "type": "boolean",
+                        "title": "Receber e-mails de eventos críticos",
+                        "description": "Opt-in: quando marcado, o profissional recebe e-mails de eventos críticos (caso criado e recusa/encerramento de caso) (S4-06)."
+                    },
+                    "password": {
+                        "type": "string",
+                        "writeOnly": true
+                    }
+                },
+                "required": [
+                    "email",
+                    "id",
+                    "perfil",
+                    "unidade_detail",
+                    "username"
+                ]
+            }
+        },
+        "securitySchemes": {
+            "jwtAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT"
+            }
+        }
+    }
+}

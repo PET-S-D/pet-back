@@ -1,0 +1,163 @@
+from django.http import HttpResponse
+from drf_spectacular.utils import extend_schema
+from rest_framework import viewsets, filters
+from rest_framework.decorators import action
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+
+from .geo import haversine_km, tem_coordenadas
+from .models import Unidade, User
+from .pdf_unidades import gerar_pdf_unidades
+from .serializers import UnidadeSerializer, UserSerializer
+from .permissions import IsAdminOuGestorOuLeitura, IsAdminPerfil
+
+
+class UserMeView(APIView):
+    """Retorna os dados do usuário autenticado no momento."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=UserSerializer)
+    def get(self, request):
+        serializer = UserSerializer(request.user)
+        return Response(serializer.data)
+
+
+class UserViewSet(viewsets.ModelViewSet):
+    """CRUD de usuários — restrito a ADMIN (S1-03)."""
+
+    serializer_class = UserSerializer
+    permission_classes = [IsAdminPerfil]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ["first_name", "last_name", "email", "username"]
+
+    def get_queryset(self):
+        qs = User.objects.select_related("unidade").order_by("first_name", "last_name")
+        perfil = self.request.query_params.get("perfil")
+        is_active = self.request.query_params.get("is_active")
+        if perfil:
+            qs = qs.filter(perfil=perfil)
+        if is_active is not None:
+            qs = qs.filter(is_active=is_active.lower() in ("true", "1"))
+        return qs
+
+
+class UnidadeViewSet(viewsets.ModelViewSet):
+    """
+    Diretório de unidades de saúde (GEO-A2/A3).
+
+    Leitura liberada a qualquer autenticado (alimenta seletores do app e a
+    página de Diretório). Escrita restrita a ADMIN/GESTOR, que abastecem os
+    dados de localização manualmente.
+
+    Filtros por query param:
+        ?tipo=CAPS          — filtra por tipo de unidade
+        ?municipio=Maceio   — filtra por município (case-insensitive)
+        ?ativa=true|false   — filtra por situação
+        ?search=texto       — busca em nome, município e endereço
+    """
+
+    serializer_class = UnidadeSerializer
+    permission_classes = [IsAdminOuGestorOuLeitura]
+    filter_backends = [filters.SearchFilter]
+    search_fields = ["nome", "municipio", "endereco"]
+
+    def get_queryset(self):
+        qs = Unidade.objects.all()
+        params = self.request.query_params
+        tipo = params.get("tipo")
+        municipio = params.get("municipio")
+        ativa = params.get("ativa")
+        if tipo:
+            qs = qs.filter(tipo=tipo)
+        if municipio:
+            qs = qs.filter(municipio__icontains=municipio)
+        if ativa is not None:
+            qs = qs.filter(ativa=ativa.lower() in ("true", "1"))
+        return qs
+
+    @action(detail=False, methods=["get"], url_path="proximas")
+    def proximas(self, request):
+        """
+        Unidades mais próximas de uma origem, ordenadas por distância (GEO-B2).
+
+        Params:
+            origem=<id>        — usa a lat/lng dessa unidade como ponto base; ou
+            lat=&lon=          — ponto base explícito
+            tipo=CAPS          — filtra por tipo (opcional)
+            apenas_especializadas=true (padrão) — exclui unidades APS
+            limite=5           — máximo de resultados
+
+        Só considera unidades ativas e com coordenadas preenchidas. Se a origem
+        não tiver coordenadas, retorna 400 com orientação.
+        """
+        params = request.query_params
+        base = self._ponto_base(params)
+        if base is None:
+            return Response(
+                {
+                    "detail": (
+                        "Informe uma origem com coordenadas cadastradas ou "
+                        "os parâmetros lat e lon."
+                    )
+                },
+                status=400,
+            )
+        lat0, lon0, origem_id = base
+
+        candidatas = Unidade.objects.filter(
+            ativa=True, latitude__isnull=False, longitude__isnull=False
+        )
+        if origem_id:
+            candidatas = candidatas.exclude(pk=origem_id)
+        tipo = params.get("tipo")
+        if tipo:
+            candidatas = candidatas.filter(tipo=tipo)
+        elif params.get("apenas_especializadas", "true").lower() in ("true", "1"):
+            candidatas = candidatas.exclude(tipo=Unidade.Tipo.APS)
+
+        try:
+            limite = max(1, min(int(params.get("limite", 5)), 50))
+        except (TypeError, ValueError):
+            limite = 5
+
+        ordenadas = sorted(
+            (
+                (haversine_km(lat0, lon0, u.latitude, u.longitude), u)
+                for u in candidatas
+            ),
+            key=lambda item: item[0],
+        )[:limite]
+
+        dados = []
+        for distancia, u in ordenadas:
+            item = UnidadeSerializer(u).data
+            item["distancia_km"] = distancia
+            dados.append(item)
+        return Response({"origem": origem_id, "resultados": dados})
+
+    def _ponto_base(self, params):
+        """Resolve o ponto de origem (lat, lon, origem_id) ou None."""
+        origem_id = params.get("origem")
+        if origem_id:
+            origem = Unidade.objects.filter(pk=origem_id).first()
+            if origem and tem_coordenadas(origem):
+                return float(origem.latitude), float(origem.longitude), origem.pk
+            return None
+        lat, lon = params.get("lat"), params.get("lon")
+        if lat and lon:
+            try:
+                return float(lat), float(lon), None
+            except ValueError:
+                return None
+        return None
+
+    @action(detail=False, methods=["get"], url_path="export-pdf")
+    def export_pdf(self, request):
+        """Exporta o diretório (respeitando os filtros) em PDF (GEO-B7)."""
+        unidades = self.filter_queryset(self.get_queryset())
+        conteudo = gerar_pdf_unidades(list(unidades))
+        resposta = HttpResponse(conteudo, content_type="application/pdf")
+        resposta["Content-Disposition"] = 'attachment; filename="unidades.pdf"'
+        return resposta

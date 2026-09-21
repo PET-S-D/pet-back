@@ -14,11 +14,11 @@
 
 | Indicador | Valor |
 |---|---|
-| Sprints concluídas | **S0 → S10 + GEO-A + GEO-B (13)** |
-| Sprints restantes | **S11 · S12 (2 sprints)** |
-| Issues fechadas | **97** (+ Geo A/B entregues, issues a registrar) |
-| Issues abertas (backlog) | **21** (S11 + S12) |
-| Progresso (por issues) | **~78%** |
+| Sprints concluídas | **S0 → S11 + GEO-A + GEO-B (14)** |
+| Sprints restantes | **S12 (1 sprint)** |
+| Issues fechadas | **106** (+ Geo A/B entregues) |
+| Issues abertas (backlog) | **12** (S12) |
+| Progresso (por issues) | **~90%** |
 | Testes backend | **162** (verdes localmente) |
 | Testes E2E frontend | **5/5** (Playwright, API mockada) |
 
@@ -98,7 +98,12 @@ produção** (deploy, UAT, manuais, handoff).
 > **antes do UAT (S12-03)** para ser testado com usuários reais.
 
 
-### Sprint 11 — LGPD, Segurança e Observabilidade (9 issues)
+### Sprint 11 — LGPD, Segurança e Observabilidade ✅ **CONCLUÍDA**
+> Entregue e mergeada em `develop` (back + front). Checkpoint:
+> `docs/checkpoints/S11-integracao.md`. 191 testes back · E2E 8/8 (com axe-core).
+> Issues #98–106 fechadas. Ativação plena (HTTPS, cron de backup, Sentry DSN,
+> teste de carga real) depende do ambiente de produção (S12).
+
 | # | Tarefa | Tipo |
 |---|---|---|
 | S11-01 | Auditoria LGPD completa | BE |

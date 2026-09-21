@@ -86,6 +86,19 @@ class Caso(models.Model):
         verbose_name="Atualizado em",
     )
 
+    # LGPD (S11-02): marca casos cujos dados sensíveis já foram anonimizados
+    # pela política de retenção. Mantém os metadados para estatísticas.
+    anonimizado = models.BooleanField(
+        default=False,
+        verbose_name="Anonimizado",
+        help_text="Dados sensíveis removidos pela política de retenção (LGPD).",
+    )
+    anonimizado_em = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Anonimizado em",
+    )
+
     class Meta:
         verbose_name = "Caso"
         verbose_name_plural = "Casos"
@@ -93,6 +106,34 @@ class Caso(models.Model):
 
     def __str__(self):
         return f"Caso #{self.pk} — {self.get_estado_display()}"
+
+    def anonimizar(self, salvar=True):
+        """
+        Remove os dados sensíveis do caso, preservando os metadados usados
+        em estatísticas (estado, unidades, datas). Idempotente (S11-02).
+        """
+        from django.utils import timezone
+
+        if self.anonimizado:
+            return
+        self.prontuario = f"ANON-{self.pk}"
+        self.descricao = "[removido por política de retenção]"
+        self.parecer_final = ""
+        self.anonimizado = True
+        self.anonimizado_em = timezone.now()
+        if salvar:
+            # Evita disparar a trilha de auditoria/estado — é uma operação
+            # administrativa, não uma transição de caso.
+            self.save(
+                update_fields=[
+                    "prontuario",
+                    "descricao",
+                    "parecer_final",
+                    "anonimizado",
+                    "anonimizado_em",
+                    "updated_at",
+                ]
+            )
 
 
 class CasoHistorico(models.Model):

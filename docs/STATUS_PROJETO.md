@@ -16,9 +16,9 @@
 |---|---|
 | Sprints concluídas | **S0 → S11 + GEO-A + GEO-B (14)** |
 | Sprints restantes | **S12 (1 sprint)** |
-| Issues fechadas | **106** (+ Geo A/B entregues) |
-| Issues abertas (backlog) | **12** (S12) |
-| Progresso (por issues) | **~90%** |
+| Issues fechadas | **111** (+ Geo A/B entregues) |
+| Issues abertas (backlog) | **7** (S12: infra/UAT/deploy) |
+| Progresso (por issues) | **~94%** |
 | Testes backend | **162** (verdes localmente) |
 | Testes E2E frontend | **5/5** (Playwright, API mockada) |
 
@@ -155,7 +155,15 @@ chave de API). Dados abastecidos **manualmente** por ADMIN/GESTOR.
 | GEO-B8 | Testes (distância, proximidade, relatório geo) | FS | ✅ |
 | GEO-B9 | Checkpoint GEO-B | DOC | ✅ |
 
-### Sprint 12 — Produção, UAT e Handoff (12 issues)
+### Sprint 12 — Produção, UAT e Handoff (parcial)
+> **Feito (código/docs):** manuais APS/ESP/GESTOR/ADMIN + runbook (S12-06→10,
+> #112–116 fechadas); config de produção adiantada (CORS/ALLOWED_HOSTS via env,
+> WhiteNoise + collectstatic, `.env.example` completo, gunicorn/whitenoise nos
+> requisitos). Bug de refresh de token corrigido.
+>
+> **Falta (depende de infra/pessoas):** provisionar produção, deploy contínuo,
+> deploy+smoke, UAT com usuários reais e ajustes pós-UAT, checkpoint final.
+
 | # | Tarefa | Tipo |
 |---|---|---|
 | S12-01 | Ambiente de produção provisionado | INFRA |

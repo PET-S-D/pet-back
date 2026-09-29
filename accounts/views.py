@@ -2,15 +2,29 @@ from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets, filters
 from rest_framework.decorators import action
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .geo import haversine_km, tem_coordenadas
 from .models import Unidade, User
 from .pdf_unidades import gerar_pdf_unidades
 from .serializers import UnidadeSerializer, UserSerializer
 from .permissions import IsAdminOuGestorOuLeitura, IsAdminPerfil
+
+
+class LoginView(TokenObtainPairView):
+    """
+    Login (obtenção de tokens) com rate limiting dedicado (S11-03).
+
+    Usa um escopo de throttle próprio ("login") para conter tentativas de
+    força-bruta de credenciais sem afetar os demais endpoints.
+    """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
 
 
 class UserMeView(APIView):

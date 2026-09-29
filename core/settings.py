@@ -57,6 +57,8 @@ if DEBUG_TOOLBAR:
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # WhiteNoise serve os estáticos (admin/DRF) em produção sem nginx.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -146,6 +148,16 @@ USE_TZ = True
 # ===========================================================================
 
 STATIC_URL = "static/"
+# Destino do collectstatic em produção (servido pelo WhiteNoise).
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -164,7 +176,29 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Rate limiting (S11-03): protege contra abuso/força-bruta. Os limites
+    # usam o cache (Redis em produção, memória em teste).
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": config("THROTTLE_ANON", default="60/min"),
+        "user": config("THROTTLE_USER", default="1000/hour"),
+        # Escopo dedicado ao login (força-bruta de credenciais).
+        "login": config("THROTTLE_LOGIN", default="10/min"),
+    },
 }
+
+# Nos testes, desliga o rate limiting por padrão (as suítes disparam muitas
+# requisições rápidas). Os testes de throttle reativam limites baixos via
+# override_settings pontualmente.
+if "test" in sys.argv:
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
+        "anon": None,
+        "user": None,
+        "login": None,
+    }
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Matrici@mente API",
@@ -189,10 +223,13 @@ SIMPLE_JWT = {
 # CORS
 # ===========================================================================
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
+# Origens do frontend. Em produção defina CORS_ALLOWED_ORIGINS via ambiente
+# (lista separada por vírgula), ex.: "https://app.exemplo.br".
+CORS_ALLOWED_ORIGINS = config(
+    "CORS_ALLOWED_ORIGINS",
+    default="http://localhost:5173,http://127.0.0.1:5173",
+    cast=Csv(),
+)
 
 
 # ===========================================================================
@@ -290,3 +327,91 @@ DEFAULT_FROM_EMAIL = config(
     "DEFAULT_FROM_EMAIL",
     default="nao-responder@matriciamente.local",
 )
+
+
+# ===========================================================================
+# SEGURANÇA — HEADERS / COOKIES (S11-01)
+# ===========================================================================
+
+# Endurecimento aplicado apenas fora de DEBUG (produção). Em desenvolvimento
+# não força HTTPS para não quebrar o fluxo local.
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+SECURE_REFERRER_POLICY = "same-origin"
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = config("SECURE_HSTS_SECONDS", default=31536000, cast=int)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
+
+# ===========================================================================
+# LGPD — RETENÇÃO DE DADOS (S11-02)
+# ===========================================================================
+
+# Prazo (em dias) para anonimizar casos encerrados. Após esse período, dados
+# sensíveis do caso (prontuário, descrição, parecer) são substituídos, mantendo
+# apenas os metadados necessários para estatísticas. Padrão: 5 anos.
+RETENCAO_CASOS_DIAS = config("RETENCAO_CASOS_DIAS", default=1825, cast=int)
+
+
+# ===========================================================================
+# OBSERVABILIDADE — LOGS ESTRUTURADOS + SENTRY (S11-05)
+# ===========================================================================
+
+LOG_LEVEL = config("LOG_LEVEL", default="INFO")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "verbose": {
+            "format": (
+                "%(asctime)s %(levelname)s %(name)s "
+                "%(module)s:%(lineno)d %(message)s"
+            ),
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": LOG_LEVEL,
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+    },
+}
+
+# Sentry (monitoramento de erros) só é inicializado quando SENTRY_DSN está
+# definido — degrada graciosamente em dev/teste (mesma abordagem do Google).
+SENTRY_DSN = config("SENTRY_DSN", default="")
+if SENTRY_DSN and "test" not in sys.argv:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[DjangoIntegration()],
+            traces_sample_rate=config(
+                "SENTRY_TRACES_SAMPLE_RATE", default=0.1, cast=float
+            ),
+            send_default_pii=False,
+            environment=config("SENTRY_ENVIRONMENT", default="production"),
+        )
+    except ImportError:
+        # sentry-sdk não instalado — segue sem monitoramento externo.
+        pass

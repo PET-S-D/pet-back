@@ -2,3 +2,4 @@
 black
 flake8
 pre-commit
+locust>=2.0  # teste de carga (S11-06)

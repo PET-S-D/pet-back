@@ -57,6 +57,8 @@ if DEBUG_TOOLBAR:
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # WhiteNoise serve os estáticos (admin/DRF) em produção sem nginx.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -146,6 +148,16 @@ USE_TZ = True
 # ===========================================================================
 
 STATIC_URL = "static/"
+# Destino do collectstatic em produção (servido pelo WhiteNoise).
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -211,10 +223,13 @@ SIMPLE_JWT = {
 # CORS
 # ===========================================================================
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
+# Origens do frontend. Em produção defina CORS_ALLOWED_ORIGINS via ambiente
+# (lista separada por vírgula), ex.: "https://app.exemplo.br".
+CORS_ALLOWED_ORIGINS = config(
+    "CORS_ALLOWED_ORIGINS",
+    default="http://localhost:5173,http://127.0.0.1:5173",
+    cast=Csv(),
+)
 
 
 # ===========================================================================

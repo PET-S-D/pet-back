@@ -46,6 +46,7 @@ class ReuniaoSerializer(serializers.ModelSerializer):
             "fim",
             "link",
             "endereco",
+            "local_maps_url",
             "pauta",
             "participantes",
             "participantes_detail",

@@ -46,6 +46,13 @@ class Reuniao(models.Model):
         help_text="Local do encontro, quando a reunião é presencial.",
     )
 
+    local_maps_url = models.URLField(
+        max_length=500,
+        blank=True,
+        verbose_name="Link do Maps do local",
+        help_text="Link do Maps do ponto de encontro (reunião presencial).",
+    )
+
     pauta = models.TextField(blank=True, verbose_name="Pauta")
 
     participantes = models.ManyToManyField(

@@ -20,6 +20,17 @@ class Reuniao(models.Model):
         verbose_name="Caso",
     )
 
+    class Modalidade(models.TextChoices):
+        ONLINE = "ONLINE", "Online"
+        PRESENCIAL = "PRESENCIAL", "Presencial"
+
+    modalidade = models.CharField(
+        max_length=12,
+        choices=Modalidade.choices,
+        default=Modalidade.ONLINE,
+        verbose_name="Modalidade",
+    )
+
     data_hora = models.DateTimeField(verbose_name="Data e hora")
 
     duracao_minutos = models.PositiveIntegerField(
@@ -27,6 +38,13 @@ class Reuniao(models.Model):
     )
 
     link = models.URLField(blank=True, verbose_name="Link da reunião")
+
+    endereco = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name="Endereço",
+        help_text="Local do encontro, quando a reunião é presencial.",
+    )
 
     pauta = models.TextField(blank=True, verbose_name="Pauta")
 

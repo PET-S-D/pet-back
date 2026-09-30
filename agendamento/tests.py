@@ -64,6 +64,7 @@ class ReuniaoAPITests(APITestCase):
             caso=self.caso.id,
             data_hora=self._amanha().isoformat(),
             duracao_minutos=30,
+            link="https://meet.example.com/abc",
             participantes=[self.aps.id, self.esp.id],
         )
         data.update(kwargs)
@@ -118,6 +119,40 @@ class ReuniaoAPITests(APITestCase):
         self.client.post(self.URL, self._payload(), format="json")
         resp = self.client.get(self.URL, {"caso": self.caso.id})
         self.assertEqual(resp.data["count"], 1)
+
+    def test_online_exige_link(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(
+            self.URL, self._payload(link="", modalidade="ONLINE"), format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("link", resp.data)
+
+    def test_presencial_exige_endereco(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(
+            self.URL,
+            self._payload(modalidade="PRESENCIAL", link="", endereco=""),
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("endereco", resp.data)
+
+    def test_presencial_com_endereco_ok(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(
+            self.URL,
+            self._payload(
+                modalidade="PRESENCIAL",
+                link="",
+                endereco="Rua X, 100 - Centro",
+                data_hora=self._amanha(hora=16).isoformat(),
+            ),
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.data["modalidade"], "PRESENCIAL")
+        self.assertEqual(resp.data["endereco"], "Rua X, 100 - Centro")
 
     def test_criador_entra_como_participante(self):
         self.client.force_authenticate(self.aps)
@@ -178,6 +213,7 @@ class ReuniaoTransicaoTests(APITestCase):
             caso=caso.id,
             data_hora=(timezone.now() + timedelta(days=1)).isoformat(),
             duracao_minutos=30,
+            link="https://meet.example.com/abc",
             participantes=[self.aps.id, self.esp.id],
         )
 
@@ -250,6 +286,7 @@ class ReuniaoParticipantesAutoTests(APITestCase):
                 "caso": self.caso.id,
                 "data_hora": (timezone.now() + timedelta(days=1)).isoformat(),
                 "duracao_minutos": 30,
+                "link": "https://meet.example.com/abc",
             },
             format="json",
         )

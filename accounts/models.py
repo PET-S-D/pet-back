@@ -188,3 +188,46 @@ class User(AbstractUser):
         Usa nome diferente de is_admin para não conflitar com is_staff do Django.
         """
         return self.perfil == self.Perfil.ADMIN
+
+
+class Disponibilidade(models.Model):
+    """
+    Bloco de disponibilidade semanal autodeclarado pelo profissional.
+
+    Cada linha é um intervalo livre recorrente em um dia da semana (ex.: seg
+    09:00–12:00). O profissional edita a própria tabela no perfil; o sistema
+    usa esses blocos para sugerir o horário ideal de reunião e avisar quando
+    uma reunião cai fora da disponibilidade de alguém (negociação).
+    """
+
+    class DiaSemana(models.IntegerChoices):
+        SEGUNDA = 0, "Segunda-feira"
+        TERCA = 1, "Terça-feira"
+        QUARTA = 2, "Quarta-feira"
+        QUINTA = 3, "Quinta-feira"
+        SEXTA = 4, "Sexta-feira"
+        SABADO = 5, "Sábado"
+        DOMINGO = 6, "Domingo"
+
+    usuario = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="disponibilidades",
+        verbose_name="Profissional",
+    )
+    dia_semana = models.IntegerField(
+        choices=DiaSemana.choices, verbose_name="Dia da semana"
+    )
+    hora_inicio = models.TimeField(verbose_name="Início")
+    hora_fim = models.TimeField(verbose_name="Fim")
+
+    class Meta:
+        verbose_name = "Disponibilidade"
+        verbose_name_plural = "Disponibilidades"
+        ordering = ["dia_semana", "hora_inicio"]
+
+    def __str__(self):
+        return (
+            f"{self.usuario_id} — {self.get_dia_semana_display()} "
+            f"{self.hora_inicio:%H:%M}–{self.hora_fim:%H:%M}"
+        )

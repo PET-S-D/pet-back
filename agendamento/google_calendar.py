@@ -84,6 +84,7 @@ def _servico(cred_model):
 
 
 def _corpo_evento(reuniao, com_meet=True):
+    presencial = reuniao.modalidade == reuniao.Modalidade.PRESENCIAL
     corpo = {
         "summary": f"Matriciamento — caso {reuniao.caso.prontuario}",
         "description": reuniao.pauta or "Reunião de matriciamento.",
@@ -93,7 +94,11 @@ def _corpo_evento(reuniao, com_meet=True):
             {"email": u.email} for u in reuniao.participantes.all() if u.email
         ],
     }
-    if com_meet and not reuniao.link:
+    # Presencial: usa o endereço como local do evento (sem Meet).
+    if presencial and reuniao.endereco:
+        corpo["location"] = reuniao.endereco
+    # Online sem link manual: solicita a criação de um link do Meet.
+    if com_meet and not presencial and not reuniao.link:
         corpo["conferenceData"] = {
             "createRequest": {
                 "requestId": f"reuniao-{reuniao.id}",

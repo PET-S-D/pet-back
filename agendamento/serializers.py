@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from rest_framework import serializers
@@ -39,10 +40,13 @@ class ReuniaoSerializer(serializers.ModelSerializer):
             "id",
             "caso",
             "caso_prontuario",
+            "modalidade",
             "data_hora",
             "duracao_minutos",
             "fim",
             "link",
+            "endereco",
+            "local_maps_url",
             "pauta",
             "participantes",
             "participantes_detail",
@@ -55,7 +59,24 @@ class ReuniaoSerializer(serializers.ModelSerializer):
         extra_kwargs = {"participantes": {"required": False}}
 
     def validate(self, attrs):
-        """Impede conflito de horário para qualquer participante (RF)."""
+        """Valida modalidade e impede conflito de horário (RF)."""
+        # Regras por modalidade: presencial exige endereço; online exige link
+        # (a menos que o Google Calendar esteja ativo e gere o link do Meet).
+        modalidade = attrs.get("modalidade") or getattr(
+            self.instance, "modalidade", Reuniao.Modalidade.ONLINE
+        )
+        endereco = attrs.get("endereco", getattr(self.instance, "endereco", ""))
+        link = attrs.get("link", getattr(self.instance, "link", ""))
+        if modalidade == Reuniao.Modalidade.PRESENCIAL:
+            if not (endereco or "").strip():
+                raise serializers.ValidationError(
+                    {"endereco": "Informe o endereço da reunião presencial."}
+                )
+        elif not (link or "").strip() and not settings.GOOGLE_CALENDAR_ENABLED:
+            raise serializers.ValidationError(
+                {"link": "Informe o link da reunião online."}
+            )
+
         data_hora = attrs.get("data_hora") or getattr(self.instance, "data_hora", None)
         duracao = attrs.get("duracao_minutos") or getattr(
             self.instance, "duracao_minutos", 30

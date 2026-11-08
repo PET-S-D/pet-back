@@ -9,9 +9,13 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .geo import haversine_km, tem_coordenadas
-from .models import Unidade, User
+from .models import Disponibilidade, Unidade, User
 from .pdf_unidades import gerar_pdf_unidades
-from .serializers import UnidadeSerializer, UserSerializer
+from .serializers import (
+    DisponibilidadeSerializer,
+    UnidadeSerializer,
+    UserSerializer,
+)
 from .permissions import IsAdminOuGestorOuLeitura, IsAdminPerfil
 
 
@@ -25,6 +29,41 @@ class LoginView(TokenObtainPairView):
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
+
+
+class MinhaDisponibilidadeView(APIView):
+    """
+    Disponibilidade semanal do próprio profissional.
+
+    GET  — lista os blocos atuais.
+    PUT  — substitui todos os blocos pelos enviados (lista). Validação por
+           bloco (fim > início) no serializer.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=DisponibilidadeSerializer(many=True))
+    def get(self, request):
+        qs = request.user.disponibilidades.all()
+        return Response(DisponibilidadeSerializer(qs, many=True).data)
+
+    @extend_schema(
+        request=DisponibilidadeSerializer(many=True),
+        responses=DisponibilidadeSerializer(many=True),
+    )
+    def put(self, request):
+        serializer = DisponibilidadeSerializer(data=request.data, many=True)
+        serializer.is_valid(raise_exception=True)
+        # Substitui o conjunto inteiro (operação idempotente de "salvar tabela").
+        request.user.disponibilidades.all().delete()
+        Disponibilidade.objects.bulk_create(
+            [
+                Disponibilidade(usuario=request.user, **bloco)
+                for bloco in serializer.validated_data
+            ]
+        )
+        qs = request.user.disponibilidades.all()
+        return Response(DisponibilidadeSerializer(qs, many=True).data)
 
 
 class UserMeView(APIView):

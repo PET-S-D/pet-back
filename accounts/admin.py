@@ -1,7 +1,14 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.translation import gettext_lazy as _
-from .models import Unidade, User
+from .models import Disponibilidade, Unidade, User
+
+
+@admin.register(Disponibilidade)
+class DisponibilidadeAdmin(admin.ModelAdmin):
+    list_display = ("usuario", "dia_semana", "hora_inicio", "hora_fim")
+    list_filter = ("dia_semana",)
+    search_fields = ("usuario__first_name", "usuario__last_name", "usuario__email")
 
 
 @admin.register(Unidade)

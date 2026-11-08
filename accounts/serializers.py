@@ -2,9 +2,25 @@ from urllib.parse import urlparse
 
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
-from .models import Unidade
+from .models import Disponibilidade, Unidade
 
 User = get_user_model()
+
+
+class DisponibilidadeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Disponibilidade
+        fields = ["id", "dia_semana", "hora_inicio", "hora_fim"]
+
+    def validate(self, attrs):
+        inicio = attrs.get("hora_inicio")
+        fim = attrs.get("hora_fim")
+        if inicio and fim and fim <= inicio:
+            raise serializers.ValidationError(
+                "O horário de fim deve ser maior que o de início."
+            )
+        return attrs
+
 
 # Domínios aceitos no campo maps_url (GEO-A2). Evita colar link arbitrário.
 _DOMINIOS_MAPS = (

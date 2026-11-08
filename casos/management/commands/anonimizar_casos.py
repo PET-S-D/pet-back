@@ -15,9 +15,10 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
+from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
-from casos.models import Caso
+from casos.models import Caso, CasoHistorico
 
 
 class Command(BaseCommand):
@@ -42,10 +43,20 @@ class Command(BaseCommand):
             dias = getattr(settings, "RETENCAO_CASOS_DIAS", 1825)
         corte = timezone.now() - timedelta(days=dias)
 
-        elegiveis = Caso.objects.filter(
-            estado=Caso.Estado.ENCERRADO,
-            anonimizado=False,
-            updated_at__lt=corte,
+        # Data real do encerramento: registro ENCERRADO na trilha de auditoria
+        # (mais confiável que updated_at, que muda em qualquer alteração).
+        encerrado_em = (
+            CasoHistorico.objects.filter(
+                caso=OuterRef("pk"), estado_novo=Caso.Estado.ENCERRADO
+            )
+            .order_by("-created_at")
+            .values("created_at")[:1]
+        )
+
+        elegiveis = (
+            Caso.objects.filter(estado=Caso.Estado.ENCERRADO, anonimizado=False)
+            .annotate(encerrado_em=Subquery(encerrado_em))
+            .filter(encerrado_em__lt=corte)
         )
         total = elegiveis.count()
 

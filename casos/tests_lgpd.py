@@ -9,7 +9,7 @@ from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from accounts.models import Unidade
-from casos.models import Caso
+from casos.models import Caso, CasoHistorico
 
 User = get_user_model()
 
@@ -36,10 +36,15 @@ class AnonimizacaoTests(APITestCase):
             unidade_destino=self.caps,
             criador=self.aps,
         )
-        Caso.objects.filter(pk=caso.pk).update(
-            estado=estado,
-            updated_at=timezone.now() - timedelta(days=idade_dias),
-        )
+        quando = timezone.now() - timedelta(days=idade_dias)
+        Caso.objects.filter(pk=caso.pk).update(estado=estado, updated_at=quando)
+        # Para casos encerrados, registra a transição ENCERRADO na trilha com a
+        # data desejada (a retenção se baseia nela, não em updated_at).
+        if estado == Caso.Estado.ENCERRADO:
+            h = CasoHistorico.objects.create(
+                caso=caso, estado_novo=Caso.Estado.ENCERRADO, autor=self.aps
+            )
+            CasoHistorico.objects.filter(pk=h.pk).update(created_at=quando)
         return Caso.objects.get(pk=caso.pk)
 
     # ── Método do modelo ────────────────────────────────────────────────

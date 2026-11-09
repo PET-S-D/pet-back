@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
+    EspecialidadeViewSet,
     LoginView,
     MinhaDisponibilidadeView,
     UserMeView,
@@ -13,6 +14,7 @@ from .views import (
 router = DefaultRouter()
 router.register("users", UserViewSet, basename="user")
 router.register("unidades", UnidadeViewSet, basename="unidade")
+router.register("especialidades", EspecialidadeViewSet, basename="especialidade")
 
 urlpatterns = [
     path("login/", LoginView.as_view(), name="token_obtain_pair"),

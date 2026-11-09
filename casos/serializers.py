@@ -51,6 +51,9 @@ class CasoSerializer(serializers.ModelSerializer):
     unidade_destino_detail = UnidadeSerializer(source="unidade_destino", read_only=True)
     criador_nome = serializers.CharField(source="criador.get_full_name", read_only=True)
     estado_display = serializers.CharField(source="get_estado_display", read_only=True)
+    especialidade_nome = serializers.CharField(
+        source="especialidade.nome", read_only=True, default=None
+    )
 
     class Meta:
         model = Caso
@@ -62,6 +65,8 @@ class CasoSerializer(serializers.ModelSerializer):
             "unidade_origem_detail",
             "unidade_destino",
             "unidade_destino_detail",
+            "especialidade",
+            "especialidade_nome",
             "criador",
             "criador_nome",
             "estado",

@@ -2,7 +2,7 @@ from urllib.parse import urlparse
 
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
-from .models import Disponibilidade, Unidade
+from .models import Disponibilidade, Especialidade, Unidade
 
 User = get_user_model()
 
@@ -67,12 +67,28 @@ _CAMPOS_UNIDADE = [
 ]
 
 
+class EspecialidadeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Especialidade
+        fields = ["id", "nome"]
+
+
 class UnidadeSerializer(serializers.ModelSerializer):
     """Serializer da unidade (usado no diretório, no CRUD e nos embeds)."""
 
+    # Leitura aninhada; escrita por lista de ids (especialidades_ids).
+    especialidades = EspecialidadeSerializer(many=True, read_only=True)
+    especialidades_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Especialidade.objects.all(),
+        source="especialidades",
+        write_only=True,
+        required=False,
+    )
+
     class Meta:
         model = Unidade
-        fields = _CAMPOS_UNIDADE
+        fields = _CAMPOS_UNIDADE + ["especialidades", "especialidades_ids"]
 
     def validate_maps_url(self, value):
         return _validar_maps_url(value)

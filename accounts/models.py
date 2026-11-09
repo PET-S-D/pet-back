@@ -3,6 +3,25 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
+class Especialidade(models.Model):
+    """
+    Área de atuação de uma unidade especializada (ex.: Transtornos de humor,
+    Dependência química, Saúde mental infantil). Usada no match de
+    encaminhamento: o caso indica a especialidade necessária e o sistema
+    recomenda as unidades que a atendem.
+    """
+
+    nome = models.CharField(max_length=120, unique=True, verbose_name="Nome")
+
+    class Meta:
+        verbose_name = "Especialidade"
+        verbose_name_plural = "Especialidades"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
 class Unidade(models.Model):
     """Unidade de saúde à qual os profissionais são vinculados (RF03)."""
 
@@ -83,6 +102,13 @@ class Unidade(models.Model):
         default=True,
         verbose_name="Ativa",
         help_text="Desmarque para ocultar sem apagar o histórico.",
+    )
+
+    especialidades = models.ManyToManyField(
+        "accounts.Especialidade",
+        blank=True,
+        related_name="unidades",
+        verbose_name="Especialidades atendidas",
     )
 
     class Meta:

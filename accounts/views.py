@@ -9,10 +9,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .geo import haversine_km, tem_coordenadas
-from .models import Disponibilidade, Unidade, User
+from .models import Disponibilidade, Especialidade, Unidade, User
 from .pdf_unidades import gerar_pdf_unidades
 from .serializers import (
     DisponibilidadeSerializer,
+    EspecialidadeSerializer,
     UnidadeSerializer,
     UserSerializer,
 )
@@ -96,6 +97,17 @@ class UserViewSet(viewsets.ModelViewSet):
         return qs
 
 
+class EspecialidadeViewSet(viewsets.ModelViewSet):
+    """
+    Especialidades atendidas (áreas de atuação). Leitura a qualquer
+    autenticado (alimenta seletores); escrita restrita a ADMIN/GESTOR.
+    """
+
+    queryset = Especialidade.objects.all()
+    serializer_class = EspecialidadeSerializer
+    permission_classes = [IsAdminOuGestorOuLeitura]
+
+
 class UnidadeViewSet(viewsets.ModelViewSet):
     """
     Diretório de unidades de saúde (GEO-A2/A3).
@@ -117,17 +129,20 @@ class UnidadeViewSet(viewsets.ModelViewSet):
     search_fields = ["nome", "municipio", "endereco"]
 
     def get_queryset(self):
-        qs = Unidade.objects.all()
+        qs = Unidade.objects.all().prefetch_related("especialidades")
         params = self.request.query_params
         tipo = params.get("tipo")
         municipio = params.get("municipio")
         ativa = params.get("ativa")
+        especialidade = params.get("especialidade")
         if tipo:
             qs = qs.filter(tipo=tipo)
         if municipio:
             qs = qs.filter(municipio__icontains=municipio)
         if ativa is not None:
             qs = qs.filter(ativa=ativa.lower() in ("true", "1"))
+        if especialidade:
+            qs = qs.filter(especialidades=especialidade)
         return qs
 
     @action(detail=False, methods=["get"], url_path="proximas")
@@ -169,6 +184,9 @@ class UnidadeViewSet(viewsets.ModelViewSet):
             candidatas = candidatas.filter(tipo=tipo)
         elif params.get("apenas_especializadas", "true").lower() in ("true", "1"):
             candidatas = candidatas.exclude(tipo=Unidade.Tipo.APS)
+        especialidade = params.get("especialidade")
+        if especialidade:
+            candidatas = candidatas.filter(especialidades=especialidade)
 
         try:
             limite = max(1, min(int(params.get("limite", 5)), 50))

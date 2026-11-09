@@ -71,6 +71,16 @@ class Caso(models.Model):
         help_text="Etapa atual do caso na máquina de estados.",
     )
 
+    especialidade = models.ForeignKey(
+        "accounts.Especialidade",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="casos",
+        verbose_name="Especialidade necessária",
+        help_text="Área de atuação requerida — usada no match de encaminhamento.",
+    )
+
     parecer_final = models.TextField(
         blank=True,
         verbose_name="Parecer final",

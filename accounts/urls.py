@@ -6,6 +6,7 @@ from .views import (
     EspecialidadeViewSet,
     LoginView,
     MinhaDisponibilidadeView,
+    TerritorioViewSet,
     UserMeView,
     UserViewSet,
     UnidadeViewSet,
@@ -15,6 +16,7 @@ router = DefaultRouter()
 router.register("users", UserViewSet, basename="user")
 router.register("unidades", UnidadeViewSet, basename="unidade")
 router.register("especialidades", EspecialidadeViewSet, basename="especialidade")
+router.register("territorios", TerritorioViewSet, basename="territorio")
 
 urlpatterns = [
     path("login/", LoginView.as_view(), name="token_obtain_pair"),

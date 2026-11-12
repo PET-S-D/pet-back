@@ -8,12 +8,15 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from rest_framework.parsers import FormParser, MultiPartParser
+
 from .geo import haversine_km, tem_coordenadas
-from .models import Disponibilidade, Especialidade, Unidade, User
+from .models import Disponibilidade, Especialidade, Territorio, Unidade, User
 from .pdf_unidades import gerar_pdf_unidades
 from .serializers import (
     DisponibilidadeSerializer,
     EspecialidadeSerializer,
+    TerritorioSerializer,
     UnidadeSerializer,
     UserSerializer,
 )
@@ -105,6 +108,17 @@ class EspecialidadeViewSet(viewsets.ModelViewSet):
 
     queryset = Especialidade.objects.all()
     serializer_class = EspecialidadeSerializer
+    permission_classes = [IsAdminOuGestorOuLeitura]
+
+
+class TerritorioViewSet(viewsets.ModelViewSet):
+    """
+    Territórios de referência (serviços comuns). Leitura aberta a
+    autenticados; escrita restrita a ADMIN/GESTOR.
+    """
+
+    queryset = Territorio.objects.all()
+    serializer_class = TerritorioSerializer
     permission_classes = [IsAdminOuGestorOuLeitura]
 
 
@@ -223,6 +237,22 @@ class UnidadeViewSet(viewsets.ModelViewSet):
             except ValueError:
                 return None
         return None
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="mapa-cobertura",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def mapa_cobertura(self, request, pk=None):
+        """Faz upload do mapa de cobertura (imagem) da unidade (ADMIN/GESTOR)."""
+        unidade = self.get_object()
+        arquivo = request.FILES.get("mapa")
+        if not arquivo:
+            return Response({"detail": "Envie o arquivo em 'mapa'."}, status=400)
+        unidade.mapa_cobertura = arquivo
+        unidade.save(update_fields=["mapa_cobertura"])
+        return Response(UnidadeSerializer(unidade, context={"request": request}).data)
 
     @action(detail=False, methods=["get"], url_path="export-pdf")
     def export_pdf(self, request):

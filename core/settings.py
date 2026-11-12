@@ -150,6 +150,10 @@ USE_TZ = True
 STATIC_URL = "static/"
 # Destino do collectstatic em produção (servido pelo WhiteNoise).
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Mídia enviada pelos usuários (mapas de cobertura, etc.).
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",

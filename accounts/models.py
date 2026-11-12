@@ -3,6 +3,31 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
+class Territorio(models.Model):
+    """
+    Território de referência que agrupa unidades (USFs) de uma mesma região.
+
+    Guarda a descrição dos serviços de referência comuns (urgência, CAPS,
+    assistência social, conselho tutelar etc.), exibida junto da área de
+    cobertura de cada unidade do território.
+    """
+
+    nome = models.CharField(max_length=120, unique=True, verbose_name="Nome")
+    servicos_referencia = models.TextField(
+        blank=True,
+        verbose_name="Serviços de referência",
+        help_text="Serviços de referência do território (texto livre).",
+    )
+
+    class Meta:
+        verbose_name = "Território"
+        verbose_name_plural = "Territórios"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
 class Especialidade(models.Model):
     """
     Área de atuação de uma unidade especializada (ex.: Transtornos de humor,
@@ -109,6 +134,28 @@ class Unidade(models.Model):
         blank=True,
         related_name="unidades",
         verbose_name="Especialidades atendidas",
+    )
+
+    # ── Área de cobertura (USF/APS) ─────────────────────────────────────
+    territorio = models.ForeignKey(
+        "accounts.Territorio",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="unidades",
+        verbose_name="Território",
+    )
+    mapa_cobertura = models.ImageField(
+        upload_to="cobertura/",
+        null=True,
+        blank=True,
+        verbose_name="Mapa de cobertura",
+        help_text="Imagem (PNG/JPG) da área de cobertura da unidade.",
+    )
+    area_abrangencia = models.TextField(
+        blank=True,
+        verbose_name="Área de abrangência",
+        help_text="Bairros/ruas cobertos pela unidade (texto livre).",
     )
 
     class Meta:

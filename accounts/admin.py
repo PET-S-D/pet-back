@@ -1,11 +1,16 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.translation import gettext_lazy as _
-from .models import Disponibilidade, Especialidade, Unidade, User
+from .models import Disponibilidade, Especialidade, Territorio, Unidade, User
 
 
 @admin.register(Especialidade)
 class EspecialidadeAdmin(admin.ModelAdmin):
+    search_fields = ("nome",)
+
+
+@admin.register(Territorio)
+class TerritorioAdmin(admin.ModelAdmin):
     search_fields = ("nome",)
 
 
@@ -41,6 +46,10 @@ class UnidadeAdmin(admin.ModelAdmin):
         ),
         ("Contato", {"fields": ("telefone", "horario")}),
         ("Atuação", {"fields": ("especialidades",)}),
+        (
+            "Área de cobertura",
+            {"fields": ("territorio", "mapa_cobertura", "area_abrangencia")},
+        ),
     )
 
 

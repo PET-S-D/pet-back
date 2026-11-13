@@ -140,7 +140,13 @@ class UnidadeViewSet(viewsets.ModelViewSet):
     serializer_class = UnidadeSerializer
     permission_classes = [IsAdminOuGestorOuLeitura]
     filter_backends = [filters.SearchFilter]
-    search_fields = ["nome", "municipio", "endereco"]
+    search_fields = [
+        "nome",
+        "municipio",
+        "endereco",
+        "territorio__nome",
+        "area_abrangencia",
+    ]
 
     def get_queryset(self):
         qs = Unidade.objects.all().prefetch_related("especialidades")

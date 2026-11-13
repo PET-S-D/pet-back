@@ -30,10 +30,16 @@ services:
     # preDeployCommand não está disponível.
     startCommand: "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p $PORT core.asgi:application"
     healthCheckPath: /admin/login/
-    disk:
-      name: media
-      mountPath: /var/media
-      sizeGB: 1
+    # NOTE: disco persistente para /media NÃO é suportado no tier gratuito.
+    # Para persistir uploads (anexos de caso) entre deploys:
+    #   1) troque `plan: free` por `plan: starter` (pago) neste serviço;
+    #   2) descomente o bloco `disk:` abaixo e o env `MEDIA_ROOT=/var/media`.
+    # Sem disco, os uploads ficam em disco efêmero e somem a cada deploy; os
+    # mapas das USFs são re-semeáveis por scripts/seed_cobertura.py.
+    # disk:
+    #   name: media
+    #   mountPath: /var/media
+    #   sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: "3.14.0"
@@ -43,8 +49,8 @@ services:
         value: "False"
       - key: ALLOWED_HOSTS
         value: ".onrender.com"
-      - key: MEDIA_ROOT
-        value: /var/media
+      # - key: MEDIA_ROOT        # descomente junto com o disco (plano pago)
+      #   value: /var/media
       - key: CELERY_TASK_ALWAYS_EAGER
         value: "True"
       - key: DATABASE_URL

@@ -267,26 +267,28 @@ CSRF_TRUSTED_ORIGINS = config(
 # use o override para InMemoryChannelLayer (não exige Redis).
 REDIS_URL = config("REDIS_URL", default="redis://localhost:6379/0")
 
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [REDIS_URL]},
+# Em hosts com Redis muito limitado (ex.: Render free, que estoura "max number
+# of clients"), rode cache e channels EM MEMÓRIA definindo USE_REDIS=False.
+# Vale para uma única instância (cache por processo; chat dentro do processo) —
+# suficiente para um piloto. Com múltiplas instâncias, use Redis (USE_REDIS=True).
+USE_REDIS = config("USE_REDIS", default=True, cast=bool)
+
+if USE_REDIS:
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [REDIS_URL]},
+        }
     }
-}
-
-
-# ===========================================================================
-# CACHE (S10-05)
-# ===========================================================================
-
-# Cache em Redis para respostas frequentes (dashboards). Em teste, usa cache
-# em memória para não depender do Redis.
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": REDIS_URL,
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+        }
     }
-}
+else:
+    CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 if "test" in sys.argv:
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}

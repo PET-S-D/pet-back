@@ -53,6 +53,11 @@ services:
       #   value: /var/media
       - key: CELERY_TASK_ALWAYS_EAGER
         value: "True"
+      # Tier gratuito: Redis tem poucos clientes ("max number of clients").
+      # Roda cache + channels em memória (instância única). Com plano pago e
+      # múltiplas instâncias, troque para "True".
+      - key: USE_REDIS
+        value: "False"
       # Admin do primeiro acesso (criado no deploy por bootstrap_prod, pois o
       # tier gratuito não tem shell). Preencha e redeploie.
       - key: DJANGO_ADMIN_EMAIL

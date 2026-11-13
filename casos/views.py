@@ -379,6 +379,14 @@ class CasoViewSet(
         anexo.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @action(detail=True, methods=["get"], url_path="resumo")
+    def resumo(self, request, pk=None):
+        """Resumo automático (determinístico) do caso — texto + destaques."""
+        from .resumo import resumo_caso
+
+        caso = self.get_object()  # respeita o escopo por perfil (404 fora dele)
+        return Response(resumo_caso(caso))
+
     @action(detail=True, methods=["get"], url_path="pdf")
     def pdf(self, request, pk=None):
         """Exporta o caso em PDF com identidade visual (S8-03)."""

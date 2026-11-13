@@ -51,6 +51,14 @@ class CasoSerializer(serializers.ModelSerializer):
     unidade_destino_detail = UnidadeSerializer(source="unidade_destino", read_only=True)
     criador_nome = serializers.CharField(source="criador.get_full_name", read_only=True)
     estado_display = serializers.CharField(source="get_estado_display", read_only=True)
+    especialidade_nome = serializers.CharField(
+        source="especialidade.nome", read_only=True, default=None
+    )
+    # Priorização (bloco de priorização): escore de risco + SLA.
+    prioridade = serializers.SerializerMethodField()
+    escore = serializers.SerializerMethodField()
+    sla = serializers.SerializerMethodField()
+    dias_parado = serializers.SerializerMethodField()
 
     class Meta:
         model = Caso
@@ -62,11 +70,17 @@ class CasoSerializer(serializers.ModelSerializer):
             "unidade_origem_detail",
             "unidade_destino",
             "unidade_destino_detail",
+            "especialidade",
+            "especialidade_nome",
             "criador",
             "criador_nome",
             "estado",
             "estado_display",
             "parecer_final",
+            "prioridade",
+            "escore",
+            "sla",
+            "dias_parado",
             "created_at",
             "updated_at",
         ]
@@ -78,6 +92,29 @@ class CasoSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def _resumo(self, obj):
+        from .prioridade import resumo
+
+        cache = getattr(obj, "_resumo_prio", None)
+        if cache is None:
+            # reincidencia anotada conta o próprio caso; subtrai 1.
+            extra = max(getattr(obj, "reincidencia", 1) - 1, 0)
+            cache = resumo(obj, extra)
+            obj._resumo_prio = cache
+        return cache
+
+    def get_prioridade(self, obj):
+        return self._resumo(obj)["prioridade"]
+
+    def get_escore(self, obj):
+        return self._resumo(obj)["escore"]
+
+    def get_sla(self, obj):
+        return self._resumo(obj)["sla"]
+
+    def get_dias_parado(self, obj):
+        return self._resumo(obj)["dias_parado"]
 
     def validate_unidade_destino(self, unidade):
         """A unidade de destino precisa ser especializada (não-APS)."""

@@ -1,6 +1,10 @@
+from django.shortcuts import get_object_or_404
+from django.utils.dateparse import parse_datetime
 from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from casos.models import Caso
 from casos.transitions import papel_no_caso
@@ -8,6 +12,7 @@ from casos.transitions import papel_no_caso
 from . import google_sync
 from .models import Reuniao
 from .serializers import ReuniaoSerializer, participantes_do_caso
+from .sugestoes import fora_disponibilidade, sugerir_slots
 
 
 class ReuniaoViewSet(viewsets.ModelViewSet):
@@ -41,6 +46,56 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
         if ate:
             qs = qs.filter(data_hora__date__lte=ate)
         return qs
+
+    def _caso_participante(self, caso_id):
+        """Obtém o caso garantindo que o usuário é participante dele."""
+        caso = get_object_or_404(Caso, pk=caso_id)
+        if papel_no_caso(self.request.user, caso) is None:
+            raise PermissionDenied("Você não participa deste caso.")
+        return caso
+
+    @action(detail=False, methods=["get"], url_path="sugestoes")
+    def sugestoes(self, request):
+        """
+        Sugere horários ideais para a reunião do caso (fase 2).
+
+        Params: ?caso=<id>&duracao=<min>. Retorna slots em que todos os
+        participantes que declararam disponibilidade estão livres e sem
+        conflito, nos próximos dias.
+        """
+        caso = self._caso_participante(request.query_params.get("caso"))
+        try:
+            duracao = int(request.query_params.get("duracao", 30))
+        except (TypeError, ValueError):
+            duracao = 30
+        slots = sugerir_slots(caso, duracao)
+        participantes = [
+            {"id": p.id, "nome": p.get_full_name() or p.username}
+            for p in participantes_do_caso(caso)
+        ]
+        return Response(
+            {
+                "sugestoes": [s.isoformat() for s in slots],
+                "participantes": participantes,
+            }
+        )
+
+    @action(detail=False, methods=["get"], url_path="checar-horario")
+    def checar_horario(self, request):
+        """
+        Checa um horário proposto: aponta participantes fora da própria
+        disponibilidade (para negociação). Params: ?caso&data_hora&duracao.
+        """
+        caso = self._caso_participante(request.query_params.get("caso"))
+        inicio = parse_datetime(request.query_params.get("data_hora", ""))
+        if inicio is None:
+            return Response({"detail": "data_hora inválida."}, status=400)
+        try:
+            duracao = int(request.query_params.get("duracao", 30))
+        except (TypeError, ValueError):
+            duracao = 30
+        nomes = fora_disponibilidade(caso, inicio, duracao)
+        return Response({"fora_disponibilidade": nomes})
 
     def perform_create(self, serializer):
         caso = serializer.validated_data["caso"]

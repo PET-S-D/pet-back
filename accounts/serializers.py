@@ -2,9 +2,25 @@ from urllib.parse import urlparse
 
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
-from .models import Unidade
+from .models import Disponibilidade, Especialidade, Territorio, Unidade
 
 User = get_user_model()
+
+
+class DisponibilidadeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Disponibilidade
+        fields = ["id", "dia_semana", "hora_inicio", "hora_fim"]
+
+    def validate(self, attrs):
+        inicio = attrs.get("hora_inicio")
+        fim = attrs.get("hora_fim")
+        if inicio and fim and fim <= inicio:
+            raise serializers.ValidationError(
+                "O horário de fim deve ser maior que o de início."
+            )
+        return attrs
+
 
 # Domínios aceitos no campo maps_url (GEO-A2). Evita colar link arbitrário.
 _DOMINIOS_MAPS = (
@@ -48,15 +64,47 @@ _CAMPOS_UNIDADE = [
     "telefone",
     "horario",
     "ativa",
+    "area_abrangencia",
 ]
+
+
+class TerritorioSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Territorio
+        fields = ["id", "nome", "servicos_referencia"]
+
+
+class EspecialidadeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Especialidade
+        fields = ["id", "nome"]
 
 
 class UnidadeSerializer(serializers.ModelSerializer):
     """Serializer da unidade (usado no diretório, no CRUD e nos embeds)."""
 
+    # Leitura aninhada; escrita por lista de ids (especialidades_ids).
+    especialidades = EspecialidadeSerializer(many=True, read_only=True)
+    especialidades_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=Especialidade.objects.all(),
+        source="especialidades",
+        write_only=True,
+        required=False,
+    )
+    # Área de cobertura.
+    territorio_detail = TerritorioSerializer(source="territorio", read_only=True)
+    mapa_cobertura = serializers.ImageField(read_only=True)
+
     class Meta:
         model = Unidade
-        fields = _CAMPOS_UNIDADE
+        fields = _CAMPOS_UNIDADE + [
+            "especialidades",
+            "especialidades_ids",
+            "territorio",
+            "territorio_detail",
+            "mapa_cobertura",
+        ]
 
     def validate_maps_url(self, value):
         return _validar_maps_url(value)

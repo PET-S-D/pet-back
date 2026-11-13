@@ -1,5 +1,5 @@
 from django.contrib.auth import get_user_model
-from django.db.models import Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.http import HttpResponse
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -87,7 +87,64 @@ class CasoViewSet(
         if data_fim:
             qs = qs.filter(created_at__date__lte=data_fim)
 
-        return qs
+        reincidencia = (
+            Caso.objects.filter(prontuario=OuterRef("prontuario"))
+            .values("prontuario")
+            .annotate(n=Count("id"))
+            .values("n")[:1]
+        )
+        return qs.annotate(reincidencia=Subquery(reincidencia))
+
+    @action(detail=False, methods=["get"], url_path="painel")
+    def painel(self, request):
+        """
+        Pendentes hoje: casos que aguardam ação do usuário (pelo papel), ou,
+        para gestor/admin, os casos com SLA vencido — ordenados por escore de
+        risco (maior primeiro). Não paginado (lista enxuta de trabalho).
+        """
+        from .prioridade import escore, precisa_acao, sla_status
+
+        qs = self._base_scoped_qs(request.user).filter(
+            estado__in=[
+                Caso.Estado.ABERTO,
+                Caso.Estado.EM_DISCUSSAO,
+                Caso.Estado.AGUARDANDO_REUNIAO,
+                Caso.Estado.AGUARDANDO_COMPLEMENTO,
+            ]
+        )
+        perfil = getattr(request.user, "perfil", None)
+        casos = list(qs)
+        if perfil in (User.Perfil.APS, User.Perfil.ESPECIALIZADO):
+            casos = [c for c in casos if precisa_acao(request.user, c)]
+        else:
+            # Gestor/Admin: foca nos que estão em atenção/vencidos.
+            casos = [c for c in casos if sla_status(c) != "ok"]
+
+        casos.sort(
+            key=lambda c: escore(c, max(getattr(c, "reincidencia", 1) - 1, 0)),
+            reverse=True,
+        )
+        casos = casos[:20]
+        data = CasoSerializer(casos, many=True, context={"request": request}).data
+        return Response(data)
+
+    def _base_scoped_qs(self, user):
+        """Casos no escopo do usuário, anotados com reincidência do prontuário."""
+        qs = Caso.objects.select_related(
+            "unidade_origem", "unidade_destino", "criador", "especialidade"
+        )
+        perfil = getattr(user, "perfil", None)
+        if perfil == User.Perfil.APS:
+            qs = qs.filter(criador=user)
+        elif perfil == User.Perfil.ESPECIALIZADO:
+            qs = qs.filter(unidade_destino=user.unidade)
+        reincidencia = (
+            Caso.objects.filter(prontuario=OuterRef("prontuario"))
+            .values("prontuario")
+            .annotate(n=Count("id"))
+            .values("n")[:1]
+        )
+        return qs.annotate(reincidencia=Subquery(reincidencia))
 
     def perform_create(self, serializer):
         user = self.request.user

@@ -8,10 +8,18 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from rest_framework.parsers import FormParser, MultiPartParser
+
 from .geo import haversine_km, tem_coordenadas
-from .models import Unidade, User
+from .models import Disponibilidade, Especialidade, Territorio, Unidade, User
 from .pdf_unidades import gerar_pdf_unidades
-from .serializers import UnidadeSerializer, UserSerializer
+from .serializers import (
+    DisponibilidadeSerializer,
+    EspecialidadeSerializer,
+    TerritorioSerializer,
+    UnidadeSerializer,
+    UserSerializer,
+)
 from .permissions import IsAdminOuGestorOuLeitura, IsAdminPerfil
 
 
@@ -25,6 +33,41 @@ class LoginView(TokenObtainPairView):
 
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
+
+
+class MinhaDisponibilidadeView(APIView):
+    """
+    Disponibilidade semanal do próprio profissional.
+
+    GET  — lista os blocos atuais.
+    PUT  — substitui todos os blocos pelos enviados (lista). Validação por
+           bloco (fim > início) no serializer.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=DisponibilidadeSerializer(many=True))
+    def get(self, request):
+        qs = request.user.disponibilidades.all()
+        return Response(DisponibilidadeSerializer(qs, many=True).data)
+
+    @extend_schema(
+        request=DisponibilidadeSerializer(many=True),
+        responses=DisponibilidadeSerializer(many=True),
+    )
+    def put(self, request):
+        serializer = DisponibilidadeSerializer(data=request.data, many=True)
+        serializer.is_valid(raise_exception=True)
+        # Substitui o conjunto inteiro (operação idempotente de "salvar tabela").
+        request.user.disponibilidades.all().delete()
+        Disponibilidade.objects.bulk_create(
+            [
+                Disponibilidade(usuario=request.user, **bloco)
+                for bloco in serializer.validated_data
+            ]
+        )
+        qs = request.user.disponibilidades.all()
+        return Response(DisponibilidadeSerializer(qs, many=True).data)
 
 
 class UserMeView(APIView):
@@ -57,6 +100,28 @@ class UserViewSet(viewsets.ModelViewSet):
         return qs
 
 
+class EspecialidadeViewSet(viewsets.ModelViewSet):
+    """
+    Especialidades atendidas (áreas de atuação). Leitura a qualquer
+    autenticado (alimenta seletores); escrita restrita a ADMIN/GESTOR.
+    """
+
+    queryset = Especialidade.objects.all()
+    serializer_class = EspecialidadeSerializer
+    permission_classes = [IsAdminOuGestorOuLeitura]
+
+
+class TerritorioViewSet(viewsets.ModelViewSet):
+    """
+    Territórios de referência (serviços comuns). Leitura aberta a
+    autenticados; escrita restrita a ADMIN/GESTOR.
+    """
+
+    queryset = Territorio.objects.all()
+    serializer_class = TerritorioSerializer
+    permission_classes = [IsAdminOuGestorOuLeitura]
+
+
 class UnidadeViewSet(viewsets.ModelViewSet):
     """
     Diretório de unidades de saúde (GEO-A2/A3).
@@ -75,20 +140,29 @@ class UnidadeViewSet(viewsets.ModelViewSet):
     serializer_class = UnidadeSerializer
     permission_classes = [IsAdminOuGestorOuLeitura]
     filter_backends = [filters.SearchFilter]
-    search_fields = ["nome", "municipio", "endereco"]
+    search_fields = [
+        "nome",
+        "municipio",
+        "endereco",
+        "territorio__nome",
+        "area_abrangencia",
+    ]
 
     def get_queryset(self):
-        qs = Unidade.objects.all()
+        qs = Unidade.objects.all().prefetch_related("especialidades")
         params = self.request.query_params
         tipo = params.get("tipo")
         municipio = params.get("municipio")
         ativa = params.get("ativa")
+        especialidade = params.get("especialidade")
         if tipo:
             qs = qs.filter(tipo=tipo)
         if municipio:
             qs = qs.filter(municipio__icontains=municipio)
         if ativa is not None:
             qs = qs.filter(ativa=ativa.lower() in ("true", "1"))
+        if especialidade:
+            qs = qs.filter(especialidades=especialidade)
         return qs
 
     @action(detail=False, methods=["get"], url_path="proximas")
@@ -130,6 +204,9 @@ class UnidadeViewSet(viewsets.ModelViewSet):
             candidatas = candidatas.filter(tipo=tipo)
         elif params.get("apenas_especializadas", "true").lower() in ("true", "1"):
             candidatas = candidatas.exclude(tipo=Unidade.Tipo.APS)
+        especialidade = params.get("especialidade")
+        if especialidade:
+            candidatas = candidatas.filter(especialidades=especialidade)
 
         try:
             limite = max(1, min(int(params.get("limite", 5)), 50))
@@ -166,6 +243,22 @@ class UnidadeViewSet(viewsets.ModelViewSet):
             except ValueError:
                 return None
         return None
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="mapa-cobertura",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def mapa_cobertura(self, request, pk=None):
+        """Faz upload do mapa de cobertura (imagem) da unidade (ADMIN/GESTOR)."""
+        unidade = self.get_object()
+        arquivo = request.FILES.get("mapa")
+        if not arquivo:
+            return Response({"detail": "Envie o arquivo em 'mapa'."}, status=400)
+        unidade.mapa_cobertura = arquivo
+        unidade.save(update_fields=["mapa_cobertura"])
+        return Response(UnidadeSerializer(unidade, context={"request": request}).data)
 
     @action(detail=False, methods=["get"], url_path="export-pdf")
     def export_pdf(self, request):

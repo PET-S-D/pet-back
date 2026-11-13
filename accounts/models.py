@@ -3,6 +3,50 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
+class Territorio(models.Model):
+    """
+    Território de referência que agrupa unidades (USFs) de uma mesma região.
+
+    Guarda a descrição dos serviços de referência comuns (urgência, CAPS,
+    assistência social, conselho tutelar etc.), exibida junto da área de
+    cobertura de cada unidade do território.
+    """
+
+    nome = models.CharField(max_length=120, unique=True, verbose_name="Nome")
+    servicos_referencia = models.TextField(
+        blank=True,
+        verbose_name="Serviços de referência",
+        help_text="Serviços de referência do território (texto livre).",
+    )
+
+    class Meta:
+        verbose_name = "Território"
+        verbose_name_plural = "Territórios"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class Especialidade(models.Model):
+    """
+    Área de atuação de uma unidade especializada (ex.: Transtornos de humor,
+    Dependência química, Saúde mental infantil). Usada no match de
+    encaminhamento: o caso indica a especialidade necessária e o sistema
+    recomenda as unidades que a atendem.
+    """
+
+    nome = models.CharField(max_length=120, unique=True, verbose_name="Nome")
+
+    class Meta:
+        verbose_name = "Especialidade"
+        verbose_name_plural = "Especialidades"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
 class Unidade(models.Model):
     """Unidade de saúde à qual os profissionais são vinculados (RF03)."""
 
@@ -83,6 +127,35 @@ class Unidade(models.Model):
         default=True,
         verbose_name="Ativa",
         help_text="Desmarque para ocultar sem apagar o histórico.",
+    )
+
+    especialidades = models.ManyToManyField(
+        "accounts.Especialidade",
+        blank=True,
+        related_name="unidades",
+        verbose_name="Especialidades atendidas",
+    )
+
+    # ── Área de cobertura (USF/APS) ─────────────────────────────────────
+    territorio = models.ForeignKey(
+        "accounts.Territorio",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="unidades",
+        verbose_name="Território",
+    )
+    mapa_cobertura = models.ImageField(
+        upload_to="cobertura/",
+        null=True,
+        blank=True,
+        verbose_name="Mapa de cobertura",
+        help_text="Imagem (PNG/JPG) da área de cobertura da unidade.",
+    )
+    area_abrangencia = models.TextField(
+        blank=True,
+        verbose_name="Área de abrangência",
+        help_text="Bairros/ruas cobertos pela unidade (texto livre).",
     )
 
     class Meta:
@@ -188,3 +261,46 @@ class User(AbstractUser):
         Usa nome diferente de is_admin para não conflitar com is_staff do Django.
         """
         return self.perfil == self.Perfil.ADMIN
+
+
+class Disponibilidade(models.Model):
+    """
+    Bloco de disponibilidade semanal autodeclarado pelo profissional.
+
+    Cada linha é um intervalo livre recorrente em um dia da semana (ex.: seg
+    09:00–12:00). O profissional edita a própria tabela no perfil; o sistema
+    usa esses blocos para sugerir o horário ideal de reunião e avisar quando
+    uma reunião cai fora da disponibilidade de alguém (negociação).
+    """
+
+    class DiaSemana(models.IntegerChoices):
+        SEGUNDA = 0, "Segunda-feira"
+        TERCA = 1, "Terça-feira"
+        QUARTA = 2, "Quarta-feira"
+        QUINTA = 3, "Quinta-feira"
+        SEXTA = 4, "Sexta-feira"
+        SABADO = 5, "Sábado"
+        DOMINGO = 6, "Domingo"
+
+    usuario = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="disponibilidades",
+        verbose_name="Profissional",
+    )
+    dia_semana = models.IntegerField(
+        choices=DiaSemana.choices, verbose_name="Dia da semana"
+    )
+    hora_inicio = models.TimeField(verbose_name="Início")
+    hora_fim = models.TimeField(verbose_name="Fim")
+
+    class Meta:
+        verbose_name = "Disponibilidade"
+        verbose_name_plural = "Disponibilidades"
+        ordering = ["dia_semana", "hora_inicio"]
+
+    def __str__(self):
+        return (
+            f"{self.usuario_id} — {self.get_dia_semana_display()} "
+            f"{self.hora_inicio:%H:%M}–{self.hora_fim:%H:%M}"
+        )

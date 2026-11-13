@@ -3,7 +3,7 @@ from rest_framework import serializers
 from accounts.models import Unidade
 from accounts.serializers import UnidadeSerializer
 
-from .models import Caso, CasoHistorico, Comentario, Feedback, Mensagem
+from .models import Anexo, Caso, CasoHistorico, Comentario, Feedback, Mensagem
 
 
 class CasoHistoricoSerializer(serializers.ModelSerializer):
@@ -192,3 +192,26 @@ class FeedbackSerializer(serializers.ModelSerializer):
         model = Feedback
         fields = ["id", "nota", "comentario", "autor", "autor_nome", "created_at"]
         read_only_fields = ["autor", "created_at"]
+
+
+class AnexoSerializer(serializers.ModelSerializer):
+    """Arquivo anexado a um caso. `arquivo` sai como URL (somente leitura)."""
+
+    arquivo = serializers.FileField(read_only=True)
+    enviado_por_nome = serializers.CharField(
+        source="enviado_por.get_full_name", read_only=True
+    )
+
+    class Meta:
+        model = Anexo
+        fields = [
+            "id",
+            "arquivo",
+            "nome",
+            "content_type",
+            "tamanho",
+            "enviado_por",
+            "enviado_por_nome",
+            "created_at",
+        ]
+        read_only_fields = fields

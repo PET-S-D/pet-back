@@ -278,3 +278,66 @@ class GeograficoTests(APITestCase):
     def test_aps_403(self):
         self.client.force_authenticate(self.aps)
         self.assertEqual(self.client.get(self.URL).status_code, 403)
+
+
+class CargaUnidadesTests(APITestCase):
+    """Heatmap de carga por unidade de destino (casos ativos)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS A", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS II", tipo=Unidade.Tipo.CAPS)
+        cls.ambul = Unidade.objects.create(
+            nome="Ambulatorio X", tipo=Unidade.Tipo.AMBULATORIO
+        )
+        cls.aps = User.objects.create_user(
+            username="aps2",
+            email="aps2@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestor2",
+            email="g2@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+
+        def caso(pront, destino, estado=None):
+            c = Caso.objects.create(
+                prontuario=pront,
+                descricao="d",
+                unidade_origem=cls.ubs,
+                unidade_destino=destino,
+                criador=cls.aps,
+            )
+            if estado:
+                c._autor = cls.aps
+                c.estado = estado
+                c.save()
+            return c
+
+        caso("H1", cls.caps)  # ABERTO
+        caso("H2", cls.caps, estado=Caso.Estado.EM_DISCUSSAO)
+        caso("H3", cls.caps, estado=Caso.Estado.ENCERRADO)  # não conta (fechado)
+        caso("H4", cls.ambul)  # ABERTO
+
+    URL = "/api/relatorios/carga-unidades/"
+
+    def test_aps_nao_acessa_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(self.client.get(self.URL).status_code, 403)
+
+    def test_carga_matriz(self):
+        self.client.force_authenticate(self.gestor)
+        data = self.client.get(self.URL).data
+        self.assertEqual(len(data["estados"]), 4)
+        self.assertEqual(data["max_total"], 2)
+        # ordenado por carga desc: CAPS (2) antes do Ambulatorio (1)
+        self.assertEqual(data["unidades"][0]["nome"], "CAPS II")
+        self.assertEqual(data["unidades"][0]["total"], 2)
+        self.assertEqual(data["unidades"][0]["por_estado"]["ABERTO"], 1)
+        self.assertEqual(data["unidades"][0]["por_estado"]["EM_DISCUSSAO"], 1)
+        self.assertEqual(data["unidades"][1]["nome"], "Ambulatorio X")
+        self.assertEqual(data["unidades"][1]["total"], 1)

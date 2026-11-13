@@ -3,13 +3,15 @@ from django.db.models import Count, OuterRef, Q, Subquery
 from django.http import HttpResponse
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Caso
+from .models import Anexo, Caso
 from .permissions import IsAPS
 from .serializers import (
+    AnexoSerializer,
     CasoDetailSerializer,
     CasoSerializer,
     ComentarioSerializer,
@@ -17,6 +19,9 @@ from .serializers import (
     MensagemSerializer,
     TransicaoSerializer,
 )
+
+# Limite de tamanho por anexo (bytes).
+ANEXO_TAMANHO_MAX = 20 * 1024 * 1024  # 20 MB
 from .transitions import ESTADOS_QUE_EXIGEM_MOTIVO, papel_no_caso, pode_transicionar
 
 User = get_user_model()
@@ -298,6 +303,89 @@ class CasoViewSet(
         serializer.is_valid(raise_exception=True)
         serializer.save(caso=caso, autor=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(
+        detail=True,
+        methods=["get", "post"],
+        url_path="anexos",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def anexos(self, request, pk=None):
+        """
+        Anexos do caso (exames, laudos, imagens).
+
+        GET lista os anexos (quem enxerga o caso). POST envia um arquivo no
+        campo `arquivo` — restrito aos participantes do caso (criador APS ou
+        especialista do destino).
+        """
+        caso = self.get_object()  # respeita o escopo por perfil (404 fora dele)
+
+        if request.method == "GET":
+            anexos = caso.anexos.select_related("enviado_por")
+            return Response(
+                AnexoSerializer(anexos, many=True, context={"request": request}).data
+            )
+
+        if papel_no_caso(request.user, caso) is None:
+            raise PermissionDenied(
+                "Apenas os participantes do caso podem anexar arquivos."
+            )
+
+        arquivo = request.FILES.get("arquivo")
+        if not arquivo:
+            raise ValidationError({"arquivo": "Envie o arquivo no campo 'arquivo'."})
+        if arquivo.size > ANEXO_TAMANHO_MAX:
+            raise ValidationError(
+                {"arquivo": "Arquivo muito grande (máximo de 20 MB)."}
+            )
+
+        anexo = Anexo.objects.create(
+            caso=caso,
+            arquivo=arquivo,
+            nome=arquivo.name[:255],
+            content_type=getattr(arquivo, "content_type", "") or "",
+            tamanho=arquivo.size,
+            enviado_por=request.user,
+        )
+        return Response(
+            AnexoSerializer(anexo, context={"request": request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(
+        detail=True,
+        methods=["delete"],
+        url_path=r"anexos/(?P<anexo_id>[0-9]+)",
+    )
+    def anexo_detail(self, request, pk=None, anexo_id=None):
+        """
+        Remove um anexo do caso. Permitido a quem enviou o anexo ou a
+        gestor/admin. O arquivo é apagado do storage.
+        """
+        caso = self.get_object()  # respeita o escopo por perfil (404 fora dele)
+        try:
+            anexo = caso.anexos.get(pk=anexo_id)
+        except Anexo.DoesNotExist:
+            raise NotFound("Anexo não encontrado.")
+
+        eh_dono = anexo.enviado_por_id == request.user.id
+        eh_gestor = request.user.perfil in ("GESTOR", "ADMIN")
+        if not (eh_dono or eh_gestor):
+            raise PermissionDenied(
+                "Só quem enviou o anexo (ou um gestor) pode removê-lo."
+            )
+
+        anexo.arquivo.delete(save=False)  # remove o arquivo do storage
+        anexo.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["get"], url_path="resumo")
+    def resumo(self, request, pk=None):
+        """Resumo automático (determinístico) do caso — texto + destaques."""
+        from .resumo import resumo_caso
+
+        caso = self.get_object()  # respeita o escopo por perfil (404 fora dele)
+        return Response(resumo_caso(caso))
 
     @action(detail=True, methods=["get"], url_path="pdf")
     def pdf(self, request, pk=None):

@@ -1,0 +1,73 @@
+# Blueprint do Render para o backend Matrici@mente.
+# Postgres + Redis + web (ASGI/daphne, com WebSocket) + disco persistente p/ media.
+#
+# Como usar: no Render, New > Blueprint, aponte para este repositório.
+# Preencha os envVars marcados com `sync: false` (URLs do frontend) após o
+# primeiro deploy do front na Vercel.
+#
+# Lembretes de reunião (Celery beat) exigem um worker dedicado (plano pago).
+# No tier gratuito deixamos CELERY_TASK_ALWAYS_EAGER=True: as notificações de
+# caso rodam inline; os lembretes periódicos não disparam até criar o worker.
+
+databases:
+  - name: matriciamente-db
+    plan: free
+    databaseName: matriciamente
+    user: matriciamente
+
+services:
+  - type: redis
+    name: matriciamente-redis
+    plan: free
+    ipAllowList: [] # acessível só pelos serviços do mesmo blueprint
+
+  - type: web
+    name: matriciamente-api
+    runtime: python
+    plan: free
+    buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput"
+    # migrate no start (idempotente) p/ funcionar no tier gratuito, onde o
+    # preDeployCommand não está disponível.
+    startCommand: "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p $PORT core.asgi:application"
+    healthCheckPath: /admin/login/
+    disk:
+      name: media
+      mountPath: /var/media
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.0"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com"
+      - key: MEDIA_ROOT
+        value: /var/media
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "True"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: matriciamente-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: matriciamente-redis
+          property: connectionString
+      # Preencha com a URL do frontend na Vercel (ex.: https://matriciamente.vercel.app)
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      # Google Calendar (opcional) — preencha se for usar a integração.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_OAUTH_REDIRECT_URI
+        sync: false
+      # Sentry (opcional)
+      - key: SENTRY_DSN
+        sync: false

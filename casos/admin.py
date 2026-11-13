@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Caso, CasoHistorico, Comentario, Feedback, Mensagem
+from .models import Anexo, Caso, CasoHistorico, Comentario, Feedback, Mensagem
 
 
 class CasoHistoricoInline(admin.TabularInline):
@@ -73,4 +73,12 @@ class FeedbackAdmin(admin.ModelAdmin):
     list_display = ("caso", "nota", "autor", "created_at")
     list_filter = ("nota",)
     search_fields = ("caso__prontuario", "comentario")
+    readonly_fields = ("created_at",)
+
+
+@admin.register(Anexo)
+class AnexoAdmin(admin.ModelAdmin):
+    list_display = ("nome", "caso", "enviado_por", "tamanho", "created_at")
+    list_filter = ("content_type", "created_at")
+    search_fields = ("nome", "caso__prontuario")
     readonly_fields = ("created_at",)

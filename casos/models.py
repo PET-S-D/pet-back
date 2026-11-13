@@ -329,3 +329,58 @@ class Feedback(models.Model):
 
     def __str__(self):
         return f"Feedback do caso #{self.caso_id}: {self.nota}/5"
+
+
+def _anexo_upload_path(instance, filename):
+    """Guarda em anexos/caso_<id>/<arquivo> (nome original preservado em `nome`)."""
+    return f"anexos/caso_{instance.caso_id}/{filename}"
+
+
+class Anexo(models.Model):
+    """
+    Arquivo anexado a um caso de matriciamento (exames, laudos, imagens).
+
+    Visível a quem enxerga o caso; enviado/removido pelos participantes
+    (criador APS ou especialista do destino) ou por gestor/admin.
+    """
+
+    caso = models.ForeignKey(
+        "casos.Caso",
+        on_delete=models.CASCADE,
+        related_name="anexos",
+        verbose_name="Caso",
+    )
+    arquivo = models.FileField(
+        upload_to=_anexo_upload_path,
+        verbose_name="Arquivo",
+    )
+    nome = models.CharField(
+        max_length=255,
+        verbose_name="Nome do arquivo",
+        help_text="Nome original do arquivo enviado.",
+    )
+    content_type = models.CharField(
+        max_length=120,
+        blank=True,
+        verbose_name="Tipo (MIME)",
+    )
+    tamanho = models.PositiveIntegerField(
+        default=0,
+        verbose_name="Tamanho (bytes)",
+    )
+    enviado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="anexos_enviados",
+        verbose_name="Enviado por",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Enviado em")
+
+    class Meta:
+        verbose_name = "Anexo"
+        verbose_name_plural = "Anexos"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.nome} (caso #{self.caso_id})"

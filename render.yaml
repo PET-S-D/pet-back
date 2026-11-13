@@ -26,8 +26,9 @@ services:
     runtime: python
     plan: free
     buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput"
-    preDeployCommand: "python manage.py migrate --noinput"
-    startCommand: "daphne -b 0.0.0.0 -p $PORT core.asgi:application"
+    # migrate no start (idempotente) p/ funcionar no tier gratuito, onde o
+    # preDeployCommand não está disponível.
+    startCommand: "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p $PORT core.asgi:application"
     healthCheckPath: /admin/login/
     disk:
       name: media

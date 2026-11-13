@@ -28,7 +28,7 @@ services:
     buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput"
     # migrate no start (idempotente) p/ funcionar no tier gratuito, onde o
     # preDeployCommand não está disponível.
-    startCommand: "python manage.py migrate --noinput && python manage.py bootstrap_prod && daphne -b 0.0.0.0 -p $PORT core.asgi:application"
+    startCommand: "python manage.py migrate --noinput && python manage.py bootstrap_prod && python manage.py seed_piloto && daphne -b 0.0.0.0 -p $PORT core.asgi:application"
     healthCheckPath: /admin/login/
     # NOTE: disco persistente para /media NÃO é suportado no tier gratuito.
     # Para persistir uploads (anexos de caso) entre deploys:
@@ -60,6 +60,12 @@ services:
       - key: DJANGO_ADMIN_PASSWORD
         sync: false
       - key: DJANGO_ADMIN_NAME
+        sync: false
+      # Dados de piloto + contas de teste (uma por perfil). Defina SEED_PILOTO=1
+      # e SEED_TEST_PASSWORD, redeploie; depois pode remover SEED_PILOTO.
+      - key: SEED_PILOTO
+        sync: false
+      - key: SEED_TEST_PASSWORD
         sync: false
       - key: DATABASE_URL
         fromDatabase:

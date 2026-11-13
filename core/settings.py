@@ -107,6 +107,18 @@ DATABASES = {
     }
 }
 
+# Em produção (Render e afins) o banco vem como uma única URL em DATABASE_URL.
+# Quando presente, ela tem prioridade sobre os campos DB_* acima.
+_DATABASE_URL = config("DATABASE_URL", default="")
+if _DATABASE_URL:
+    import dj_database_url
+
+    DATABASES["default"] = dj_database_url.parse(
+        _DATABASE_URL,
+        conn_max_age=600,
+        ssl_require=config("DB_SSL_REQUIRE", default=True, cast=bool),
+    )
+
 
 # ===========================================================================
 # AUTENTICAÇÃO
@@ -151,9 +163,11 @@ STATIC_URL = "static/"
 # Destino do collectstatic em produção (servido pelo WhiteNoise).
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-# Mídia enviada pelos usuários (mapas de cobertura, etc.).
+# Mídia enviada pelos usuários (mapas de cobertura, anexos de caso).
+# Em produção aponte MEDIA_ROOT para um disco persistente do host
+# (ex.: /var/media no Render), senão os uploads somem a cada deploy.
 MEDIA_URL = "media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = config("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -235,6 +249,15 @@ CORS_ALLOWED_ORIGINS = config(
     cast=Csv(),
 )
 
+# Origens confiáveis para CSRF (login do admin / POSTs por formulário atrás de
+# HTTPS e domínio diferente). Em produção inclua a URL do frontend e do backend,
+# ex.: "https://app.exemplo.br,https://api.exemplo.br".
+CSRF_TRUSTED_ORIGINS = config(
+    "CSRF_TRUSTED_ORIGINS",
+    default="http://localhost:5173,http://127.0.0.1:5173",
+    cast=Csv(),
+)
+
 
 # ===========================================================================
 # CHANNELS / WEBSOCKET (S5-03)
@@ -273,10 +296,11 @@ if "test" in sys.argv:
 # CELERY / LEMBRETES (S6-06 / S6-07)
 # ===========================================================================
 
-CELERY_BROKER_URL = config("CELERY_BROKER_URL", default="redis://localhost:6379/1")
-CELERY_RESULT_BACKEND = config(
-    "CELERY_RESULT_BACKEND", default="redis://localhost:6379/1"
-)
+# Em produção um único Redis atende broker, resultado, cache e channels; por
+# isso o padrão do broker/resultado é o próprio REDIS_URL quando não há um
+# valor específico (localhost usa bancos distintos no dev).
+CELERY_BROKER_URL = config("CELERY_BROKER_URL", default=REDIS_URL)
+CELERY_RESULT_BACKEND = config("CELERY_RESULT_BACKEND", default=REDIS_URL)
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"

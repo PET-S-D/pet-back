@@ -28,7 +28,7 @@ services:
     buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput"
     # migrate no start (idempotente) p/ funcionar no tier gratuito, onde o
     # preDeployCommand não está disponível.
-    startCommand: "python manage.py migrate --noinput && daphne -b 0.0.0.0 -p $PORT core.asgi:application"
+    startCommand: "python manage.py migrate --noinput && python manage.py bootstrap_prod && daphne -b 0.0.0.0 -p $PORT core.asgi:application"
     healthCheckPath: /admin/login/
     # NOTE: disco persistente para /media NÃO é suportado no tier gratuito.
     # Para persistir uploads (anexos de caso) entre deploys:
@@ -53,6 +53,14 @@ services:
       #   value: /var/media
       - key: CELERY_TASK_ALWAYS_EAGER
         value: "True"
+      # Admin do primeiro acesso (criado no deploy por bootstrap_prod, pois o
+      # tier gratuito não tem shell). Preencha e redeploie.
+      - key: DJANGO_ADMIN_EMAIL
+        sync: false
+      - key: DJANGO_ADMIN_PASSWORD
+        sync: false
+      - key: DJANGO_ADMIN_NAME
+        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: matriciamente-db

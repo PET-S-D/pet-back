@@ -59,6 +59,21 @@ class GeograficoView(APIView):
         )
 
 
+class CargaUnidadesView(APIView):
+    """
+    Carga por unidade de destino (heatmap): casos ativos por unidade e estado.
+    Mesmos filtros do resumo. Restrito a GESTOR/ADMIN.
+    """
+
+    permission_classes = [IsAuthenticated, IsGestorOuAdmin]
+
+    def get(self, request):
+        p = request.query_params
+        return Response(
+            cache.get_or_set("carga_unidades", p, lambda: metrics.carga_unidades(p))
+        )
+
+
 class ExportCasosView(APIView):
     """
     Exporta os casos filtrados em CSV (padrão) ou XLSX (S9-03).

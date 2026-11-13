@@ -222,3 +222,46 @@ def serie_temporal(params):
         for r in por_mes
         if r["mes"]
     ]
+
+
+def carga_unidades(params):
+    """
+    Carga de trabalho por unidade de destino: matriz unidade x estado com a
+    contagem de casos ATIVOS (não encerrados/recusados). Serve de heatmap para
+    identificar unidades sobrecarregadas. Mesmos filtros do resumo.
+
+    Retorna:
+      - `estados`: colunas do heatmap ({value, label})
+      - `unidades`: linhas ({id, nome, por_estado:{...}, total}), ordenadas
+        pela carga total (desc)
+      - `max_total`: maior carga entre as unidades (escala de cor)
+    """
+    qs = _casos_filtrados(params).filter(estado__in=ESTADOS_ABERTOS)
+
+    estados = [{"value": e.value, "label": e.label} for e in ESTADOS_ABERTOS]
+
+    linhas = (
+        qs.values("unidade_destino", "unidade_destino__nome", "estado")
+        .annotate(total=Count("id"))
+        .order_by()
+    )
+
+    por_unidade = {}
+    for r in linhas:
+        uid = r["unidade_destino"]
+        if uid not in por_unidade:
+            por_unidade[uid] = {
+                "id": uid,
+                "nome": r["unidade_destino__nome"],
+                "por_estado": {e.value: 0 for e in ESTADOS_ABERTOS},
+                "total": 0,
+            }
+        por_unidade[uid]["por_estado"][r["estado"]] = r["total"]
+        por_unidade[uid]["total"] += r["total"]
+
+    unidades = sorted(
+        por_unidade.values(), key=lambda u: (-u["total"], u["nome"] or "")
+    )
+    max_total = max((u["total"] for u in unidades), default=0)
+
+    return {"estados": estados, "unidades": unidades, "max_total": max_total}

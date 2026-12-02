@@ -75,3 +75,11 @@ Configuração via env: `CELERY_BROKER_URL` (padrão `redis://localhost:6379/1`)
 Em testes, `CELERY_TASK_ALWAYS_EAGER=True` executa as tarefas de forma síncrona.
 A tarefa periódica `agendamento.tasks.verificar_lembretes` roda a cada 5 minutos
 (ver `CELERY_BEAT_SCHEDULE`).
+
+## Licença
+
+Distribuído sob a licença **MIT** — veja [LICENSE](LICENSE).
+
+Para reportar vulnerabilidades, veja [SECURITY.md](SECURITY.md). Esta é uma
+plataforma de saúde: nunca inclua dados reais de pacientes ou segredos no
+repositório.

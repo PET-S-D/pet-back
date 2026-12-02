@@ -4,6 +4,7 @@ from accounts.models import Unidade
 from accounts.serializers import UnidadeSerializer
 
 from .models import Anexo, Caso, CasoHistorico, Comentario, Feedback, Mensagem
+from .validators import cpf_valido, validar_cpf
 
 
 class CasoHistoricoSerializer(serializers.ModelSerializer):
@@ -123,6 +124,12 @@ class CasoSerializer(serializers.ModelSerializer):
                 "A unidade de destino deve ser especializada (CAPS ou Ambulatório)."
             )
         return unidade
+
+    def validate_prontuario(self, value):
+        """O identificador do caso é o CPF do paciente (normalizado)."""
+        if not cpf_valido(value):
+            raise serializers.ValidationError("CPF inválido.")
+        return validar_cpf(value)  # retorna só os 11 dígitos
 
 
 class CasoDetailSerializer(CasoSerializer):

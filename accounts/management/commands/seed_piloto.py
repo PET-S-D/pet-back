@@ -211,7 +211,7 @@ class Command(BaseCommand):
         caps = dest["CAPS Noraci Pedrosa"]
         exemplos = [
             (
-                "MAT-0001",
+                "11144477735",
                 "Adolescente com sintomas de ansiedade e automutilação.",
                 caps,
                 Caso.Estado.EM_DISCUSSAO,
@@ -219,7 +219,7 @@ class Command(BaseCommand):
                 "",
             ),
             (
-                "MAT-0002",
+                "22255588846",
                 "Paciente com uso abusivo de álcool; apoio do CAPS.",
                 caps,
                 Caso.Estado.ABERTO,
@@ -227,7 +227,7 @@ class Command(BaseCommand):
                 "",
             ),
             (
-                "MAT-0003",
+                "33366699957",
                 "Gestante de alto risco para avaliação de urgência.",
                 dest["UPA Benedito Bentes"],
                 Caso.Estado.AGUARDANDO_REUNIAO,
@@ -235,7 +235,7 @@ class Command(BaseCommand):
                 "",
             ),
             (
-                "MAT-0004",
+                "12345678909",
                 "Idoso com crise hipertensiva recorrente.",
                 dest["Hospital Portugal Ramalho"],
                 Caso.Estado.ABERTO,
@@ -243,7 +243,7 @@ class Command(BaseCommand):
                 "",
             ),
             (
-                "MAT-0005",
+                "98765432100",
                 "Transtorno depressivo encerrado com plano de cuidado.",
                 caps,
                 Caso.Estado.ENCERRADO,
@@ -251,7 +251,7 @@ class Command(BaseCommand):
                 "Plano de cuidado compartilhado definido.",
             ),
             (
-                "MAT-0006",
+                "45678912364",
                 "Criança com necessidade de avaliação especializada.",
                 dest["Hospital Ib Gatto"],
                 Caso.Estado.AGUARDANDO_COMPLEMENTO,
@@ -298,15 +298,18 @@ class Command(BaseCommand):
             )
             r.participantes.add(aps, esp)
 
-        reuniao(casos["MAT-0001"], base.replace(hour=14), 30, "ONLINE")
+        reuniao(casos["11144477735"], base.replace(hour=14), 30, "ONLINE")
         reuniao(
-            casos["MAT-0002"],
+            casos["22255588846"],
             (base + timedelta(days=1)).replace(hour=10),
             45,
             "PRESENCIAL",
         )
         reuniao(
-            casos["MAT-0005"], (base + timedelta(days=3)).replace(hour=9), 30, "ONLINE"
+            casos["98765432100"],
+            (base + timedelta(days=3)).replace(hour=9),
+            30,
+            "ONLINE",
         )
 
         self.stdout.write(self.style.SUCCESS("seed_piloto: concluído."))

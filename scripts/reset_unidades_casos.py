@@ -12,6 +12,7 @@ Deixa o sistema usando apenas as unidades reais do piloto Benedito Bentes:
 
     docker compose run --rm backend python manage.py shell < scripts/reset_unidades_casos.py
 """
+
 from datetime import timedelta
 
 from django.utils import timezone
@@ -70,6 +71,7 @@ for u in Unidade.objects.exclude(nome__in=nomes_validos):
     u.delete()
 print("unidades removidas:", removidas or "nenhuma")
 
+
 # ── 4) Recria casos de exemplo com unidades válidas ──────────────────────
 def novo_caso(pront, descricao, destino, estado, dias_atras, parecer=""):
     caso = Caso(
@@ -94,18 +96,49 @@ def novo_caso(pront, descricao, destino, estado, dias_atras, parecer=""):
 
 caps = dest["CAPS Noraci Pedrosa"]
 exemplos = [
-    ("MAT-0001", "Adolescente com sintomas de ansiedade e automutilação.",
-     caps, Caso.Estado.EM_DISCUSSAO, 5),
-    ("MAT-0002", "Paciente com uso abusivo de álcool; apoio do CAPS.",
-     caps, Caso.Estado.ABERTO, 2),
-    ("MAT-0003", "Gestante de alto risco para avaliação de urgência.",
-     dest["UPA Benedito Bentes"], Caso.Estado.AGUARDANDO_REUNIAO, 9),
-    ("MAT-0004", "Idoso com crise hipertensiva recorrente.",
-     dest["Hospital Portugal Ramalho"], Caso.Estado.ABERTO, 1),
-    ("MAT-0005", "Transtorno depressivo encerrado com plano de cuidado.",
-     caps, Caso.Estado.ENCERRADO, 20, "Plano de cuidado compartilhado definido."),
-    ("MAT-0006", "Criança com necessidade de avaliação especializada.",
-     dest["Hospital Ib Gatto"], Caso.Estado.AGUARDANDO_COMPLEMENTO, 14),
+    (
+        "MAT-0001",
+        "Adolescente com sintomas de ansiedade e automutilação.",
+        caps,
+        Caso.Estado.EM_DISCUSSAO,
+        5,
+    ),
+    (
+        "MAT-0002",
+        "Paciente com uso abusivo de álcool; apoio do CAPS.",
+        caps,
+        Caso.Estado.ABERTO,
+        2,
+    ),
+    (
+        "MAT-0003",
+        "Gestante de alto risco para avaliação de urgência.",
+        dest["UPA Benedito Bentes"],
+        Caso.Estado.AGUARDANDO_REUNIAO,
+        9,
+    ),
+    (
+        "MAT-0004",
+        "Idoso com crise hipertensiva recorrente.",
+        dest["Hospital Portugal Ramalho"],
+        Caso.Estado.ABERTO,
+        1,
+    ),
+    (
+        "MAT-0005",
+        "Transtorno depressivo encerrado com plano de cuidado.",
+        caps,
+        Caso.Estado.ENCERRADO,
+        20,
+        "Plano de cuidado compartilhado definido.",
+    ),
+    (
+        "MAT-0006",
+        "Criança com necessidade de avaliação especializada.",
+        dest["Hospital Ib Gatto"],
+        Caso.Estado.AGUARDANDO_COMPLEMENTO,
+        14,
+    ),
 ]
 casos = {}
 for args in exemplos:
@@ -126,7 +159,9 @@ def reuniao(caso, dt, dur, mod):
 
 
 reuniao(casos["MAT-0001"], base.replace(hour=14), 30, "ONLINE")
-reuniao(casos["MAT-0002"], (base + timedelta(days=1)).replace(hour=10), 45, "PRESENCIAL")
+reuniao(
+    casos["MAT-0002"], (base + timedelta(days=1)).replace(hour=10), 45, "PRESENCIAL"
+)
 reuniao(casos["MAT-0005"], (base + timedelta(days=3)).replace(hour=9), 30, "ONLINE")
 
 print("Reset concluído. Unidades agora:")

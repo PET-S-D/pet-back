@@ -19,12 +19,12 @@ from .serializers import (
     MensagemSerializer,
     TransicaoSerializer,
 )
-
-# Limite de tamanho por anexo (bytes).
-ANEXO_TAMANHO_MAX = 20 * 1024 * 1024  # 20 MB
 from .transitions import ESTADOS_QUE_EXIGEM_MOTIVO, papel_no_caso, pode_transicionar
 
 User = get_user_model()
+
+# Limite de tamanho por anexo (bytes).
+ANEXO_TAMANHO_MAX = 20 * 1024 * 1024  # 20 MB
 
 
 class CasoViewSet(

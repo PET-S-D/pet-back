@@ -1,24 +1,69 @@
-# pet-back
+<div align="center">
+
+# Matrici@mente — Backend (`pet-back`)
+
+**Apoio especializado a um clique de distância.**
+API de uma plataforma de **matriciamento em saúde mental** que conecta a
+Atenção Primária (APS) às equipes especializadas.
 
 [![Backend CI](https://github.com/PET-S-D/pet-back/actions/workflows/ci.yml/badge.svg)](https://github.com/PET-S-D/pet-back/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Frontend](https://img.shields.io/badge/frontend-pet--front-00b0f0)](https://github.com/PET-S-D/pet-front)
 
-Backend do projeto PET, desenvolvido com Django REST Framework e PostgreSQL.
+![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-6-092E20?logo=django&logoColor=white)
+![DRF](https://img.shields.io/badge/DRF-A30000?logo=django&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DD0031?logo=redis&logoColor=white)
+![Celery](https://img.shields.io/badge/Celery-37814A?logo=celery&logoColor=white)
+![Channels](https://img.shields.io/badge/WebSocket-Channels-092E20)
 
-## Stack
+</div>
 
-- Python 3.12
-- Django 5 + Django REST Framework
-- PostgreSQL 16
-- SimpleJWT (autenticação)
+---
 
-## Configuração local
+## ✨ O que é
+
+Matrici@mente apoia o **matriciamento**: a APS abre um caso para discutir com um
+serviço especializado (CAPS, ambulatório, hospital), que acompanha, agenda
+reuniões e devolve o cuidado. Esta API cobre casos, discussão, chat em tempo
+real, agendamento, relatórios gerenciais e territórios/áreas de cobertura.
+
+## 🧩 Funcionalidades
+
+- **Casos de matriciamento** com máquina de estados auditada (aberto → em
+  discussão → reunião/complemento → encerrado/recusado)
+- **Chat em tempo real** por caso (WebSocket via Channels)
+- **Agendamento** de reuniões com disponibilidade semanal, sugestão de horário
+  e lembretes (Celery)
+- **Priorização** (escore de risco + SLA) e painel de pendências
+- **Anexos** por caso e **resumo automático** (determinístico)
+- **Unidades, territórios e áreas de cobertura** (mapas por USF)
+- **Relatórios** gerenciais (resumo, produtividade, série temporal, geográfico,
+  heatmap de carga) e exportação CSV/XLSX
+- **Autenticação JWT** com perfis (APS, Especializado, Gestor, Admin)
+
+## 🛠️ Stack
+
+Python 3.12 · Django 6 + Django REST Framework · PostgreSQL 16 · Redis ·
+Celery (+ beat) · Django Channels (ASGI/daphne) · SimpleJWT · WhiteNoise
+
+## 🚀 Configuração local
+
+Com **Docker** (recomendado — sobe Postgres, Redis e a API):
 
 ```bash
-# Instalar dependências
+docker compose up db redis backend
+# API em http://localhost:8000  ·  admin em /admin
+```
+
+Sem Docker:
+
+```bash
 pip install -r requirements-dev.txt
 
-# Variáveis de ambiente — crie um .env baseado nas vars abaixo
-SECRET_KEY=...
+# .env baseado nas variáveis abaixo
+SECRET_KEY=troque-isto
 DEBUG=True
 ALLOWED_HOSTS=localhost,127.0.0.1
 DB_NAME=petdb
@@ -27,14 +72,35 @@ DB_PASSWORD=petpass
 DB_HOST=localhost
 DB_PORT=5432
 
-# Migrations e servidor
 python manage.py migrate
 python manage.py runserver
 ```
 
-## CI
+## ⏰ Tarefas assíncronas (Celery + Redis)
 
-O pipeline roda automaticamente em push e PR para `main` e `develop`:
+Lembretes de reunião (24h e 1h antes) rodam via **Celery** com **Redis** como
+broker. O `docker-compose` já sobe **worker** e **beat**:
+
+```bash
+docker compose up celery-worker celery-beat
+```
+
+Fora do Docker (Redis no ar): `celery -A core worker -l info` e
+`celery -A core beat -l info`. Em testes, `CELERY_TASK_ALWAYS_EAGER=True`
+executa as tarefas de forma síncrona.
+
+## 🤝 Qualidade de código
+
+`pre-commit` garante formatação (**Black**) e lint (**Flake8**) antes do commit:
+
+```bash
+pip install pre-commit
+pre-commit install
+```
+
+### CI
+
+Roda em push e PR para `main` e `develop`:
 
 | Job | Ferramenta |
 |-----|-----------|
@@ -43,43 +109,22 @@ O pipeline roda automaticamente em push e PR para `main` e `develop`:
 | Migrations | `manage.py migrate` |
 | Testes | `manage.py test` (Postgres service) |
 
-## 🛠️ Qualidade de Código (Pre-commit)
+## ☁️ Deploy
 
-Este projeto utiliza o `pre-commit` para garantir que o código esteja formatado (Black) e dentro dos padrões (Flake8) antes de ser enviado para o repositório.
+Instruções de produção (Render + Vercel, com WebSocket, Redis e disco) em
+[DEPLOY.md](DEPLOY.md).
 
-Para habilitar a verificação automática na sua máquina, ative seu ambiente virtual e rode:
+## 📦 Repositórios
 
-```bash
-pip install pre-commit
-pre-commit install
-## ⏰ Tarefas assíncronas (Celery + Redis)
+| Parte | Repositório |
+|-------|-------------|
+| Backend (este) | [`PET-S-D/pet-back`](https://github.com/PET-S-D/pet-back) |
+| Frontend | [`PET-S-D/pet-front`](https://github.com/PET-S-D/pet-front) |
 
-Os lembretes de reunião (24h e 1h antes) rodam via **Celery**, usando o
-**Redis** como broker. O `docker-compose` já sobe um **worker** e o **beat**
-(agendador):
-
-```bash
-docker compose up celery-worker celery-beat
-```
-
-Para rodar localmente (fora do Docker), com o Redis no ar:
-
-```bash
-# worker
-celery -A core worker -l info
-# agendador (beat)
-celery -A core beat -l info
-```
-
-Configuração via env: `CELERY_BROKER_URL` (padrão `redis://localhost:6379/1`).
-Em testes, `CELERY_TASK_ALWAYS_EAGER=True` executa as tarefas de forma síncrona.
-A tarefa periódica `agendamento.tasks.verificar_lembretes` roda a cada 5 minutos
-(ver `CELERY_BEAT_SCHEDULE`).
-
-## Licença
+## 📄 Licença
 
 Distribuído sob a licença **MIT** — veja [LICENSE](LICENSE).
 
-Para reportar vulnerabilidades, veja [SECURITY.md](SECURITY.md). Esta é uma
-plataforma de saúde: nunca inclua dados reais de pacientes ou segredos no
+Reporte vulnerabilidades conforme [SECURITY.md](SECURITY.md). Esta é uma
+plataforma de saúde: **nunca** inclua dados reais de pacientes ou segredos no
 repositório.

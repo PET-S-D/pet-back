@@ -6,6 +6,7 @@ e apenas desativada (ativa=False), de forma reversivel.
 
     docker compose run --rm backend python manage.py shell < scripts/limpar_unidades.py
 """
+
 from django.db.models import ProtectedError
 
 from accounts.models import Unidade

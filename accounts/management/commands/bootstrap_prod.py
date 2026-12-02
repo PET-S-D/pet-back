@@ -12,6 +12,7 @@ Variáveis:
 
 Sem as variáveis, não faz nada (apenas avisa) — não quebra o deploy.
 """
+
 import os
 
 from django.contrib.auth import get_user_model
@@ -56,6 +57,4 @@ class Command(BaseCommand):
         user.save()
 
         acao = "criado" if criado else "atualizado"
-        self.stdout.write(
-            self.style.SUCCESS(f"bootstrap_prod: admin {email} {acao}.")
-        )
+        self.stdout.write(self.style.SUCCESS(f"bootstrap_prod: admin {email} {acao}."))

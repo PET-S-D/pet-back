@@ -9,6 +9,7 @@ Rodar dentro do container (django ja configurado pelo manage.py shell):
 Idempotente: usa get_or_create por nome e so (re)anexa o mapa se ainda nao houver.
 Imagens em scripts/seed_cobertura_maps/ (montadas em /app).
 """
+
 import os
 
 from django.core.files import File
@@ -140,7 +141,9 @@ for nome, arquivo, area in USFS:
             unidade.mapa_cobertura.save(arquivo, File(fh), save=True)
         mudou.append("mapa_cobertura")
 
-    status = "criada" if criado else ("atualizada: " + ", ".join(mudou) if mudou else "ok")
+    status = (
+        "criada" if criado else ("atualizada: " + ", ".join(mudou) if mudou else "ok")
+    )
     print(f"  {nome}: {status}")
 
 print("Seed concluido.")

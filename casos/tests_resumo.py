@@ -30,7 +30,7 @@ class ResumoCasoTests(TestCase):
 
     def _caso(self, **kw):
         defaults = dict(
-            prontuario="PRT-R1",
+            prontuario="11144477735",
             descricao="Caso para resumo.",
             unidade_origem=self.origem,
             unidade_destino=self.destino,
@@ -42,7 +42,7 @@ class ResumoCasoTests(TestCase):
     def test_caso_aberto_tem_texto_e_destaques(self):
         caso = self._caso()
         r = resumo_caso(caso)
-        self.assertIn("PRT-R1", r["texto"])
+        self.assertIn("111.444.777-35", r["texto"])
         self.assertIn("Em andamento", r["texto"])
         labels = [d["label"] for d in r["destaques"]]
         self.assertEqual(

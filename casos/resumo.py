@@ -9,6 +9,8 @@ explicável e reprodutível — mesmas entradas, mesma saída.
 
 from django.utils import timezone
 
+from .validators import formatar_cpf
+
 
 def _dias(desde):
     if not desde:
@@ -60,7 +62,9 @@ def resumo_caso(caso):
     espec = caso.especialidade.nome if caso.especialidade_id else None
 
     frases = []
-    abertura = f"Caso {caso.prontuario} encaminhado de {origem} para {destino}"
+    abertura = (
+        f"Caso {formatar_cpf(caso.prontuario)} encaminhado de {origem} para {destino}"
+    )
     if espec:
         abertura += f" ({espec})"
     abertura += "."

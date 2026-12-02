@@ -28,10 +28,12 @@ class Caso(models.Model):
         ENCERRADO = "ENCERRADO", "Encerrado"
         RECUSADO = "RECUSADO", "Recusado"
 
+    # Identificador do caso = CPF do paciente (armazenado só com dígitos).
+    # Mantém o nome interno `prontuario` por compatibilidade histórica.
     prontuario = models.CharField(
-        max_length=50,
-        verbose_name="Prontuário",
-        help_text="Identificador do prontuário do paciente (referência).",
+        max_length=14,
+        verbose_name="CPF",
+        help_text="CPF do paciente (identificador do caso).",
     )
 
     descricao = models.TextField(

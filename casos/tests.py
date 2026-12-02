@@ -107,7 +107,7 @@ class CasoCreateTests(APITestCase):
 
     def _payload(self, **kwargs):
         data = dict(
-            prontuario="PRT-001",
+            prontuario="111.444.777-35",  # CPF válido (aceita máscara)
             descricao="Paciente para discussão.",
             unidade_destino=self.caps.id,
         )
@@ -459,7 +459,7 @@ class CasoHistoricoTests(TestCase):
         resp = client.post(
             "/api/casos/",
             {
-                "prontuario": "PRT-API",
+                "prontuario": "222.555.888-46",
                 "descricao": "via api",
                 "unidade_destino": self.caps.id,
             },
@@ -1132,3 +1132,59 @@ class CasoPDFTests(APITestCase):
     def test_anonimo_401(self):
         resp = self.client.get(self._url())
         self.assertEqual(resp.status_code, 401)
+
+
+class CpfValidatorTests(TestCase):
+    """Validação/normalização de CPF (identificador do caso)."""
+
+    def test_cpf_valido_e_invalido(self):
+        from .validators import cpf_valido, validar_cpf
+
+        self.assertTrue(cpf_valido("111.444.777-35"))
+        self.assertTrue(cpf_valido("11144477735"))
+        self.assertFalse(cpf_valido("111.444.777-00"))  # DV errado
+        self.assertFalse(cpf_valido("11111111111"))  # todos iguais
+        self.assertFalse(cpf_valido("123"))  # curto
+        self.assertEqual(validar_cpf("111.444.777-35"), "11144477735")
+
+
+class CasoCpfApiTests(APITestCase):
+    """CPF via API: normaliza máscara e rejeita inválido."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="apsc",
+            email="apsc@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+
+    def test_cria_com_cpf_mascarado_normaliza(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(
+            "/api/casos/",
+            {
+                "prontuario": "111.444.777-35",
+                "descricao": "x" * 10,
+                "unidade_destino": self.caps.id,
+            },
+        )
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data["prontuario"], "11144477735")
+
+    def test_rejeita_cpf_invalido(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(
+            "/api/casos/",
+            {
+                "prontuario": "111.444.777-00",
+                "descricao": "x" * 10,
+                "unidade_destino": self.caps.id,
+            },
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("prontuario", resp.data)

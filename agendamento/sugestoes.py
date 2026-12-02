@@ -51,6 +51,58 @@ def _intersecao_do_dia(blocos_por_user, ids, dia_semana):
     return faixas or []
 
 
+def _merge_intervalos(intervalos):
+    """Une faixas (ini, fim) sobrepostas/adjacentes de um mesmo dia."""
+    if not intervalos:
+        return []
+    ordenados = sorted(intervalos)
+    saida = [ordenados[0]]
+    for ini, fim in ordenados[1:]:
+        ult_ini, ult_fim = saida[-1]
+        if ini <= ult_fim:
+            saida[-1] = (ult_ini, max(ult_fim, fim))
+        else:
+            saida.append((ini, fim))
+    return saida
+
+
+def _minutos(t_ini, t_fim):
+    return (t_fim.hour * 60 + t_fim.minute) - (t_ini.hour * 60 + t_ini.minute)
+
+
+def overlap_disponibilidade(ids_a, ids_b):
+    """
+    Mede a sobreposição de disponibilidade entre dois grupos de usuários.
+
+    Retorna (n_blocos, minutos): quantas faixas em comum e o total de minutos
+    em que ALGUÉM de A e ALGUÉM de B estão livres ao mesmo tempo (por dia da
+    semana). Serve para rankear unidades por horário em comum com quem abre o
+    caso.
+    """
+    ids_a = list(ids_a)
+    ids_b = list(ids_b)
+    if not ids_a or not ids_b:
+        return (0, 0)
+    blocos = _blocos_por_usuario(ids_a + ids_b)
+    n_blocos = 0
+    minutos = 0
+    for dia in range(7):
+        a = _merge_intervalos(
+            [(i, f) for uid in ids_a for (d, i, f) in blocos[uid] if d == dia]
+        )
+        b = _merge_intervalos(
+            [(i, f) for uid in ids_b for (d, i, f) in blocos[uid] if d == dia]
+        )
+        for a_ini, a_fim in a:
+            for b_ini, b_fim in b:
+                ini = max(a_ini, b_ini)
+                fim = min(a_fim, b_fim)
+                if ini < fim:
+                    n_blocos += 1
+                    minutos += _minutos(ini, fim)
+    return (n_blocos, minutos)
+
+
 def _tem_conflito(participantes_ids, inicio, fim):
     """True se algum participante já tem reunião sobrepondo [inicio, fim)."""
     candidatas = Reuniao.objects.filter(

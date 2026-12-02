@@ -16,6 +16,8 @@ Estado = Caso.Estado
 # Papéis reconhecidos pela máquina de estados.
 ESPECIALISTA_DESTINO = "ESPECIALISTA_DESTINO"
 CRIADOR = "CRIADOR"
+# Convidado para a discussão: participa (vê/comenta/chat) mas não transiciona.
+CONVIDADO = "CONVIDADO"
 
 # Transições permitidas: papel -> { estado_atual: [estados_novos_permitidos] }.
 TRANSICOES = {
@@ -53,6 +55,9 @@ def papel_no_caso(user, caso):
         return ESPECIALISTA_DESTINO
     if user.id == caso.criador_id:
         return CRIADOR
+    # Convidado explícito para a discussão (participante pleno, sem transição).
+    if caso.participantes_extra.filter(id=user.id).exists():
+        return CONVIDADO
     return None
 
 

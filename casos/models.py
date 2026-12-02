@@ -89,6 +89,16 @@ class Caso(models.Model):
         help_text="Laudo/parecer do especialista, obrigatório no encerramento (S8-01).",
     )
 
+    # Profissionais convidados para a discussão (além do criador e da equipe
+    # especializada do destino). Participam como "pleno": veem, comentam e
+    # usam o chat — mas não fazem transições de estado.
+    participantes_extra = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="casos_participando",
+        verbose_name="Participantes convidados",
+    )
+
     created_at = models.DateTimeField(
         auto_now_add=True,
         verbose_name="Criado em",

@@ -228,6 +228,43 @@ class UnidadeViewSet(viewsets.ModelViewSet):
             dados.append(item)
         return Response({"origem": origem_id, "resultados": dados})
 
+    @action(detail=False, methods=["get"], url_path="sugeridas")
+    def sugeridas(self, request):
+        """
+        Unidades de destino sugeridas para um caso, rankeadas por horário em
+        comum com quem abre (o usuário autenticado).
+
+        Params: `especialidade=<id>` (opcional) filtra por especialidade.
+        Considera só unidades ativas e especializadas (não-APS). Cada item traz
+        `blocos_comuns` e `minutos_comuns` entre a disponibilidade do usuário e
+        a dos especialistas da unidade; ordena por mais horário em comum e, em
+        empate, pelo nome.
+        """
+        from agendamento.sugestoes import overlap_disponibilidade
+
+        candidatas = Unidade.objects.filter(ativa=True).exclude(tipo=Unidade.Tipo.APS)
+        especialidade = request.query_params.get("especialidade")
+        if especialidade:
+            candidatas = candidatas.filter(especialidades=especialidade)
+        candidatas = candidatas.prefetch_related("especialidades").distinct()
+
+        meus_ids = [request.user.id]
+        itens = []
+        for u in candidatas:
+            esp_ids = list(
+                User.objects.filter(
+                    perfil=User.Perfil.ESPECIALIZADO, unidade=u
+                ).values_list("id", flat=True)
+            )
+            blocos, minutos = overlap_disponibilidade(meus_ids, esp_ids)
+            dado = UnidadeSerializer(u, context={"request": request}).data
+            dado["blocos_comuns"] = blocos
+            dado["minutos_comuns"] = minutos
+            itens.append(dado)
+
+        itens.sort(key=lambda d: (-d["minutos_comuns"], d["nome"] or ""))
+        return Response(itens)
+
     def _ponto_base(self, params):
         """Resolve o ponto de origem (lat, lon, origem_id) ou None."""
         origem_id = params.get("origem")

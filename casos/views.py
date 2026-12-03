@@ -67,12 +67,15 @@ class CasoViewSet(
             qs = qs.prefetch_related("historico", "historico__autor")
 
         # Escopo por perfil: APS vê os casos que criou; ESPECIALIZADO vê os
-        # casos destinados à sua unidade; GESTOR/ADMIN veem todos.
+        # casos destinados à sua unidade; convidados veem os casos em que foram
+        # adicionados; GESTOR/ADMIN veem todos.
         perfil = getattr(user, "perfil", None)
         if perfil == User.Perfil.APS:
-            qs = qs.filter(criador=user)
+            qs = qs.filter(Q(criador=user) | Q(participantes_extra=user)).distinct()
         elif perfil == User.Perfil.ESPECIALIZADO:
-            qs = qs.filter(unidade_destino=user.unidade)
+            qs = qs.filter(
+                Q(unidade_destino=user.unidade) | Q(participantes_extra=user)
+            ).distinct()
 
         params = self.request.query_params
 
@@ -378,6 +381,101 @@ class CasoViewSet(
         anexo.arquivo.delete(save=False)  # remove o arquivo do storage
         anexo.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def _pode_gerir_participantes(self, user, caso):
+        return papel_no_caso(user, caso) is not None or getattr(
+            user, "perfil", None
+        ) in (User.Perfil.GESTOR, User.Perfil.ADMIN)
+
+    @staticmethod
+    def _user_min(u, papel):
+        return {
+            "id": u.id,
+            "nome": u.get_full_name() or u.get_username(),
+            "perfil": u.perfil,
+            "papel": papel,
+        }
+
+    def _participantes_payload(self, caso):
+        equipe = []
+        if caso.criador_id:
+            equipe.append(self._user_min(caso.criador, "criador"))
+        if caso.unidade_destino_id:
+            especialistas = User.objects.filter(
+                perfil=User.Perfil.ESPECIALIZADO, unidade=caso.unidade_destino
+            )
+            for u in especialistas:
+                equipe.append(self._user_min(u, "especialista"))
+        convidados = [
+            self._user_min(u, "convidado") for u in caso.participantes_extra.all()
+        ]
+        return {"equipe": equipe, "convidados": convidados}
+
+    @action(detail=True, methods=["get", "post"], url_path="participantes")
+    def participantes(self, request, pk=None):
+        """
+        Participantes da discussão do caso.
+
+        GET lista a equipe (criador + especialistas do destino) e os convidados.
+        POST adiciona um convidado (campo `usuario`=<id>) — restrito a quem já
+        participa do caso ou a gestor/admin. O convidado passa a ver, comentar e
+        usar o chat (participante pleno), mas não faz transições de estado.
+        """
+        caso = self.get_object()
+        if request.method == "GET":
+            return Response(self._participantes_payload(caso))
+
+        if not self._pode_gerir_participantes(request.user, caso):
+            raise PermissionDenied(
+                "Apenas participantes do caso podem adicionar pessoas."
+            )
+        uid = request.data.get("usuario")
+        usuario = User.objects.filter(id=uid, is_active=True).first()
+        if not usuario:
+            raise ValidationError({"usuario": "Profissional não encontrado."})
+        caso.participantes_extra.add(usuario)
+        return Response(
+            self._participantes_payload(caso), status=status.HTTP_201_CREATED
+        )
+
+    @action(
+        detail=True,
+        methods=["delete"],
+        url_path=r"participantes/(?P<usuario_id>[0-9]+)",
+    )
+    def participante_detail(self, request, pk=None, usuario_id=None):
+        """Remove um convidado da discussão (participante ou gestor/admin)."""
+        caso = self.get_object()
+        if not self._pode_gerir_participantes(request.user, caso):
+            raise PermissionDenied(
+                "Apenas participantes do caso podem remover pessoas."
+            )
+        caso.participantes_extra.remove(usuario_id)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=["get"], url_path="participantes-disponiveis")
+    def participantes_disponiveis(self, request, pk=None):
+        """
+        Profissionais que podem ser convidados (busca por nome/e-mail via `q`),
+        excluindo quem já participa do caso.
+        """
+        caso = self.get_object()
+        if not self._pode_gerir_participantes(request.user, caso):
+            raise PermissionDenied("Apenas participantes do caso podem convidar.")
+
+        ja = {p["id"] for p in self._participantes_payload(caso)["equipe"]}
+        ja |= set(caso.participantes_extra.values_list("id", flat=True))
+
+        qs = User.objects.filter(is_active=True).exclude(id__in=ja)
+        termo = (request.query_params.get("q") or "").strip()
+        if termo:
+            qs = qs.filter(
+                Q(first_name__icontains=termo)
+                | Q(last_name__icontains=termo)
+                | Q(email__icontains=termo)
+            )
+        qs = qs.order_by("first_name", "last_name")[:20]
+        return Response([self._user_min(u, None) for u in qs])
 
     @action(detail=True, methods=["get"], url_path="resumo")
     def resumo(self, request, pk=None):

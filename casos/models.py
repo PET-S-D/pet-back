@@ -396,3 +396,36 @@ class Anexo(models.Model):
 
     def __str__(self):
         return f"{self.nome} (caso #{self.caso_id})"
+
+
+class AcessoCaso(models.Model):
+    """
+    Registro de auditoria: quem acessou (abriu) um caso e quando.
+
+    Importante porque o caso contém dado sensível (CPF + dados clínicos).
+    Alimentado no retrieve do caso; consultável por gestor/admin.
+    """
+
+    caso = models.ForeignKey(
+        "casos.Caso",
+        on_delete=models.CASCADE,
+        related_name="acessos",
+        verbose_name="Caso",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="acessos_casos",
+        verbose_name="Usuário",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Acessado em")
+
+    class Meta:
+        verbose_name = "Acesso ao caso"
+        verbose_name_plural = "Acessos ao caso"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["caso", "-created_at"])]
+
+    def __str__(self):
+        return f"{self.usuario_id} acessou caso #{self.caso_id} em {self.created_at:%d/%m %H:%M}"

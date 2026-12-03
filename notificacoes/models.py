@@ -17,6 +17,7 @@ class Notificacao(models.Model):
         COMENTARIO = "COMENTARIO", "Novo comentário"
         LEMBRETE_REUNIAO = "LEMBRETE_REUNIAO", "Lembrete de reunião"
         FEEDBACK = "FEEDBACK", "Solicitação de avaliação"
+        CONVIDADO = "CONVIDADO", "Adicionado à discussão"
 
     destinatario = models.ForeignKey(
         settings.AUTH_USER_MODEL,

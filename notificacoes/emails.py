@@ -34,6 +34,8 @@ def _e_evento_critico(notificacao):
         return True
     if notificacao.tipo == Notificacao.Tipo.TRANSICAO:
         return notificacao.payload.get("estado") in ESTADOS_CRITICOS
+    if notificacao.tipo == Notificacao.Tipo.CONVIDADO:
+        return True
     return False
 
 
@@ -59,6 +61,12 @@ def montar_mensagem(notificacao):
         mensagem = f'O caso mudou de estado para "{estado_rotulo}".'
         if autor:
             mensagem += f" Ação realizada por {autor}."
+    elif notificacao.tipo == Notificacao.Tipo.CONVIDADO:
+        assunto = f"Você foi adicionado a uma discussão (prontuário {prontuario})"
+        mensagem = (
+            "Você foi convidado para participar da discussão de um caso de "
+            "matriciamento. Acesse a plataforma para acompanhar."
+        )
     else:  # COMENTARIO — não é crítico, mas mantemos a mensagem por completude.
         assunto = f"Novo comentário no caso (prontuário {prontuario})"
         mensagem = "Há um novo comentário na discussão do caso."

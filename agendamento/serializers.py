@@ -11,11 +11,15 @@ User = get_user_model()
 
 
 def participantes_do_caso(caso):
-    """Criador (APS) + especialistas da unidade de destino do caso."""
+    """
+    Criador (APS) + especialistas da unidade de destino + convidados
+    (participantes_extra) do caso. Define quem entra nas reuniões.
+    """
     return User.objects.filter(
         Q(pk=caso.criador_id)
         | Q(perfil=User.Perfil.ESPECIALIZADO, unidade=caso.unidade_destino_id)
-    )
+        | Q(casos_participando=caso)
+    ).distinct()
 
 
 class ParticipanteResumoSerializer(serializers.Serializer):

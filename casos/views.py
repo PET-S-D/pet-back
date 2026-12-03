@@ -8,7 +8,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Anexo, Caso
+from .models import AcessoCaso, Anexo, Caso
 from .permissions import IsAPS
 from .serializers import (
     AnexoSerializer,
@@ -102,6 +102,53 @@ class CasoViewSet(
             .values("n")[:1]
         )
         return qs.annotate(reincidencia=Subquery(reincidencia))
+
+    def retrieve(self, request, *args, **kwargs):
+        """Detalhe do caso + registro de auditoria de acesso (dado sensível)."""
+        instance = self.get_object()
+        self._registrar_acesso(instance, request.user)
+        serializer = self.get_serializer(instance)
+        return Response(serializer.data)
+
+    @staticmethod
+    def _registrar_acesso(caso, user):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        # Dedupe: evita muitas linhas em refresh/polling (1 por usuário/caso/10min).
+        recente = AcessoCaso.objects.filter(
+            caso=caso,
+            usuario=user,
+            created_at__gte=timezone.now() - timedelta(minutes=10),
+        ).exists()
+        if not recente:
+            AcessoCaso.objects.create(caso=caso, usuario=user)
+
+    @action(detail=True, methods=["get"], url_path="acessos")
+    def acessos(self, request, pk=None):
+        """Auditoria: quem acessou o caso. Restrito a gestor/admin."""
+        caso = self.get_object()
+        if request.user.perfil not in (User.Perfil.GESTOR, User.Perfil.ADMIN):
+            raise PermissionDenied(
+                "Apenas gestor/admin podem ver a auditoria de acesso."
+            )
+        registros = caso.acessos.select_related("usuario")[:100]
+        return Response(
+            [
+                {
+                    "id": a.id,
+                    "usuario": (
+                        a.usuario.get_full_name() or a.usuario.get_username()
+                        if a.usuario
+                        else "—"
+                    ),
+                    "perfil": a.usuario.perfil if a.usuario else None,
+                    "quando": a.created_at,
+                }
+                for a in registros
+            ]
+        )
 
     @action(detail=False, methods=["get"], url_path="painel")
     def painel(self, request):
@@ -433,7 +480,24 @@ class CasoViewSet(
         usuario = User.objects.filter(id=uid, is_active=True).first()
         if not usuario:
             raise ValidationError({"usuario": "Profissional não encontrado."})
+        ja_participava = caso.participantes_extra.filter(id=usuario.id).exists()
         caso.participantes_extra.add(usuario)
+
+        if not ja_participava:
+            from django.utils import timezone
+            from notificacoes.models import Notificacao
+
+            # Entra nas reuniões já agendadas (futuras) do caso.
+            for r in caso.reunioes.filter(data_hora__gte=timezone.now()):
+                r.participantes.add(usuario)
+
+            # Notifica o convidado (in-app; e-mail via post_save, se aplicável).
+            Notificacao.objects.create(
+                destinatario=usuario,
+                tipo=Notificacao.Tipo.CONVIDADO,
+                payload={"caso_id": caso.id, "prontuario": caso.prontuario},
+            )
+
         return Response(
             self._participantes_payload(caso), status=status.HTTP_201_CREATED
         )

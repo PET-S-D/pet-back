@@ -106,3 +106,107 @@ class ParticipantesExtraTests(APITestCase):
         self.assertNotIn(self.aps.id, ids)  # criador
         self.assertNotIn(self.esp.id, ids)  # especialista do destino
         self.assertIn(self.outro.id, ids)
+
+
+class ConvidadoNotificacaoReuniaoTests(APITestCase):
+    """Ao adicionar convidado: notifica e entra em reuniões futuras."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="apsn",
+            email="apsn@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.outro = User.objects.create_user(
+            username="outron",
+            email="outron@t.com",
+            password="x",
+            first_name="Caio",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=Unidade.objects.create(nome="CAPS 3", tipo=Unidade.Tipo.CAPS),
+        )
+        cls.caso = Caso.objects.create(
+            prontuario="22255588846",
+            descricao="x",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    def test_convidar_notifica_e_entra_na_reuniao(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from agendamento.models import Reuniao
+        from notificacoes.models import Notificacao
+
+        reun = Reuniao.objects.create(
+            caso=self.caso,
+            data_hora=timezone.now() + timedelta(days=2),
+            criado_por=self.aps,
+        )
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(
+            f"/api/casos/{self.caso.id}/participantes/", {"usuario": self.outro.id}
+        )
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertTrue(
+            Notificacao.objects.filter(
+                destinatario=self.outro, tipo=Notificacao.Tipo.CONVIDADO
+            ).exists()
+        )
+        self.assertTrue(reun.participantes.filter(id=self.outro.id).exists())
+
+
+class AuditoriaAcessoTests(APITestCase):
+    """Registro e consulta de acessos ao caso."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="apsa",
+            email="apsa@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gestora",
+            email="gestora@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        cls.caso = Caso.objects.create(
+            prontuario="33366699957",
+            descricao="x",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    def test_retrieve_registra_acesso_e_gestor_consulta(self):
+        from .models import AcessoCaso
+
+        self.client.force_authenticate(self.aps)
+        self.client.get(f"/api/casos/{self.caso.id}/")
+        self.assertTrue(
+            AcessoCaso.objects.filter(caso=self.caso, usuario=self.aps).exists()
+        )
+
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(f"/api/casos/{self.caso.id}/acessos/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertGreaterEqual(len(resp.data), 1)
+
+    def test_aps_nao_ve_auditoria(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.get(f"/api/casos/{self.caso.id}/acessos/")
+        self.assertEqual(resp.status_code, 403)

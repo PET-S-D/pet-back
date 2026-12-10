@@ -6,7 +6,9 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework_simplejwt.views import TokenObtainPairView
+from django.db.models import Count
 
 from rest_framework.parsers import FormParser, MultiPartParser
 
@@ -98,6 +100,91 @@ class UserViewSet(viewsets.ModelViewSet):
         if is_active is not None:
             qs = qs.filter(is_active=is_active.lower() in ("true", "1"))
         return qs
+
+
+def _unidade_do_gestor(request):
+    """Unidade que o usuário pode gerir: a própria (gestor) ou ?unidade (admin)."""
+    u = request.user
+    if u.perfil == User.Perfil.ADMIN:
+        uid = request.query_params.get("unidade") or request.data.get("unidade")
+        return int(uid) if uid else None
+    if u.perfil == User.Perfil.GESTOR and u.unidade_id:
+        return u.unidade_id
+    return None
+
+
+def _membro_payload(u, carga):
+    return {
+        "id": u.id,
+        "nome": u.get_full_name() or u.get_username(),
+        "email": u.email,
+        "perfil": u.perfil,
+        "is_active": u.is_active,
+        "casos_ativos": carga.get(u.id, 0),
+    }
+
+
+class EquipeUnidadeView(APIView):
+    """
+    Profissionais (especialistas) da unidade, com a carga de casos ativos que
+    cada um conduz. Gestor de unidade vê a própria; admin usa ?unidade=<id>.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        unidade_id = _unidade_do_gestor(request)
+        if unidade_id is None:
+            raise PermissionDenied(
+                "Apenas gestor de unidade (ou admin com ?unidade) pode ver a equipe."
+            )
+        from casos.models import Caso
+        from relatorios.metrics import ESTADOS_ABERTOS
+
+        membros = User.objects.filter(
+            perfil=User.Perfil.ESPECIALIZADO, unidade_id=unidade_id
+        ).order_by("first_name", "last_name")
+        carga = {
+            r["responsavel"]: r["n"]
+            for r in Caso.objects.filter(
+                responsavel__in=membros, estado__in=ESTADOS_ABERTOS
+            )
+            .values("responsavel")
+            .annotate(n=Count("id"))
+        }
+        return Response([_membro_payload(u, carga) for u in membros])
+
+
+class EquipeMembroAtivoView(APIView):
+    """Ativa/desativa um profissional da unidade (gestor da unidade ou admin)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, user_id):
+        u = request.user
+        alvo = User.objects.filter(id=user_id).first()
+        if not alvo:
+            raise NotFound("Profissional não encontrado.")
+        eh_admin = u.perfil == User.Perfil.ADMIN
+        eh_gestor_da_unidade = (
+            u.perfil == User.Perfil.GESTOR
+            and u.unidade_id
+            and alvo.unidade_id == u.unidade_id
+        )
+        if not (eh_admin or eh_gestor_da_unidade):
+            raise PermissionDenied(
+                "Apenas o gestor da unidade do profissional pode alterá-lo."
+            )
+        ativo = request.data.get("is_active")
+        if ativo is None:
+            raise ValidationError({"is_active": "Informe is_active (true/false)."})
+        alvo.is_active = str(ativo).lower() in ("1", "true", "yes", "on", "sim")
+        alvo.save(update_fields=["is_active"])
+        from casos.models import Caso
+        from relatorios.metrics import ESTADOS_ABERTOS
+
+        n = Caso.objects.filter(responsavel=alvo, estado__in=ESTADOS_ABERTOS).count()
+        return Response(_membro_payload(alvo, {alvo.id: n}))
 
 
 class EspecialidadeViewSet(viewsets.ModelViewSet):

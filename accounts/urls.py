@@ -3,6 +3,8 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
+    EquipeMembroAtivoView,
+    EquipeUnidadeView,
     EspecialidadeViewSet,
     LoginView,
     MinhaDisponibilidadeView,
@@ -22,6 +24,12 @@ urlpatterns = [
     path("login/", LoginView.as_view(), name="token_obtain_pair"),
     path("refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("me/", UserMeView.as_view(), name="user_me"),
+    path("equipe/", EquipeUnidadeView.as_view(), name="equipe_unidade"),
+    path(
+        "equipe/<int:user_id>/ativo/",
+        EquipeMembroAtivoView.as_view(),
+        name="equipe_membro_ativo",
+    ),
     path(
         "me/disponibilidade/",
         MinhaDisponibilidadeView.as_view(),

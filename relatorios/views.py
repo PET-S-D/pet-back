@@ -7,6 +7,19 @@ from .metrics import _casos_filtrados
 from .permissions import IsGestorOuAdmin
 
 
+def _escopar(request):
+    """
+    Restringe os relatórios à unidade do gestor de unidade (GESTOR com unidade).
+    Força `unidade` nos filtros, ignorando qualquer valor enviado pelo cliente.
+    Gestor geral (sem unidade) e admin veem tudo.
+    """
+    p = request.query_params.copy()  # QueryDict mutável (tem urlencode)
+    u = request.user
+    if getattr(u, "perfil", None) == "GESTOR" and getattr(u, "unidade_id", None):
+        p["unidade"] = str(u.unidade_id)
+    return p
+
+
 class ResumoView(APIView):
     """
     Resumo gerencial (S9-01): totais, casos por estado, por unidade de destino
@@ -17,7 +30,7 @@ class ResumoView(APIView):
     permission_classes = [IsAuthenticated, IsGestorOuAdmin]
 
     def get(self, request):
-        p = request.query_params
+        p = _escopar(request)
         return Response(cache.get_or_set("resumo", p, lambda: metrics.resumo(p)))
 
 
@@ -27,7 +40,7 @@ class ProdutividadeView(APIView):
     permission_classes = [IsAuthenticated, IsGestorOuAdmin]
 
     def get(self, request):
-        p = request.query_params
+        p = _escopar(request)
         dados = cache.get_or_set("produtividade", p, lambda: metrics.produtividade(p))
         return Response({"profissionais": dados})
 
@@ -38,7 +51,7 @@ class SerieTemporalView(APIView):
     permission_classes = [IsAuthenticated, IsGestorOuAdmin]
 
     def get(self, request):
-        p = request.query_params
+        p = _escopar(request)
         dados = cache.get_or_set("temporal", p, lambda: metrics.serie_temporal(p))
         return Response({"meses": dados})
 
@@ -53,7 +66,7 @@ class GeograficoView(APIView):
     permission_classes = [IsAuthenticated, IsGestorOuAdmin]
 
     def get(self, request):
-        p = request.query_params
+        p = _escopar(request)
         return Response(
             cache.get_or_set("geografico", p, lambda: metrics.geografico(p))
         )
@@ -68,7 +81,7 @@ class CargaUnidadesView(APIView):
     permission_classes = [IsAuthenticated, IsGestorOuAdmin]
 
     def get(self, request):
-        p = request.query_params
+        p = _escopar(request)
         return Response(
             cache.get_or_set("carga_unidades", p, lambda: metrics.carga_unidades(p))
         )
@@ -83,7 +96,7 @@ class ExportCasosView(APIView):
     permission_classes = [IsAuthenticated, IsGestorOuAdmin]
 
     def get(self, request):
-        qs = _casos_filtrados(request.query_params).order_by("created_at")
+        qs = _casos_filtrados(_escopar(request)).order_by("created_at")
         formato = request.query_params.get("formato", "csv").lower()
         if formato == "xlsx":
             return export.exportar_xlsx(qs)

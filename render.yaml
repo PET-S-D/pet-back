@@ -28,7 +28,7 @@ services:
     buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput"
     # migrate no start (idempotente) p/ funcionar no tier gratuito, onde o
     # preDeployCommand não está disponível.
-    startCommand: "python manage.py migrate --noinput && python manage.py bootstrap_prod && python manage.py seed_piloto && daphne -b 0.0.0.0 -p $PORT core.asgi:application"
+    startCommand: "python manage.py migrate --noinput && python manage.py bootstrap_prod && python manage.py seed_piloto && python manage.py reset_piloto && daphne -b 0.0.0.0 -p $PORT core.asgi:application"
     healthCheckPath: /admin/login/
     # NOTE: disco persistente para /media NÃO é suportado no tier gratuito.
     # Para persistir uploads (anexos de caso) entre deploys:
@@ -71,6 +71,26 @@ services:
       - key: SEED_PILOTO
         sync: false
       - key: SEED_TEST_PASSWORD
+        sync: false
+      # Limpeza dos casos demo + reseed com CPF (apaga TODOS os casos). Defina
+      # RESET_PILOTO=1 uma vez, redeploie e depois volte para 0.
+      - key: RESET_PILOTO
+        sync: false
+      # E-mail real (notificações e convites). Para SMTP, defina EMAIL_BACKEND=
+      # django.core.mail.backends.smtp.EmailBackend e preencha host/credenciais.
+      - key: EMAIL_BACKEND
+        sync: false
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: EMAIL_USE_TLS
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
         sync: false
       - key: DATABASE_URL
         fromDatabase:

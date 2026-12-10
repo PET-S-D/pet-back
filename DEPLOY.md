@@ -72,3 +72,38 @@ automaticamente).
 3. Preencher CORS/CSRF no Render com a URL da Vercel e redeploy.
 4. `createsuperuser` + seeds no Shell do Render.
 5. Testar login, abrir caso, chat (WebSocket), upload de anexo, relatórios.
+
+---
+
+## 4. Fechamento de produção (checklist)
+
+Depois do primeiro deploy funcionando, no painel do Render (Environment):
+
+1. **Dados reais com CPF** — defina `RESET_PILOTO=1` e redeploie. No boot, o
+   `reset_piloto` apaga os casos demo antigos (sem CPF) e recria o conjunto do
+   piloto com CPF e coordenadas. **Depois volte `RESET_PILOTO=0`** (senão
+   reseta a cada deploy). Em seguida, se já tinha semeado, **remova
+   `SEED_PILOTO`**.
+
+2. **E-mail real (SMTP)** — para as notificações e convites saírem de verdade:
+   ```
+   EMAIL_BACKEND = django.core.mail.backends.smtp.EmailBackend
+   EMAIL_HOST = smtp.seuprovedor.com
+   EMAIL_PORT = 587
+   EMAIL_HOST_USER = <usuario>
+   EMAIL_HOST_PASSWORD = <senha/app password>
+   EMAIL_USE_TLS = True
+   DEFAULT_FROM_EMAIL = Matrici@mente <nao-responder@seudominio>
+   ```
+
+3. **DPO (LGPD)** — edite o contato do Encarregado em
+   `pet-front/src/pages/legal/PrivacidadePage.jsx` (hoje `[definir nome e e-mail]`).
+
+4. **Uploads persistentes** — o tier gratuito não tem disco. Para os anexos
+   sobreviverem a deploys: suba o web para `plan: starter` e reative o bloco
+   `disk:`/`MEDIA_ROOT` no `render.yaml`, **ou** configure um bucket S3
+   (django-storages).
+
+5. **Coordenadas** — o seed usa coordenadas **aproximadas** de Benedito Bentes.
+   Ajuste `COORDS` em `accounts/management/commands/seed_piloto.py` quando tiver
+   os pontos exatos.

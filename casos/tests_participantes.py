@@ -210,3 +210,80 @@ class AuditoriaAcessoTests(APITestCase):
         self.client.force_authenticate(self.aps)
         resp = self.client.get(f"/api/casos/{self.caso.id}/acessos/")
         self.assertEqual(resp.status_code, 403)
+
+
+class AssumirCasoTests(APITestCase):
+    """Especialista do destino assume/libera a condução do caso."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="apsr",
+            email="apsr@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp1 = User.objects.create_user(
+            username="esp1r",
+            email="esp1r@t.com",
+            password="x",
+            first_name="Rafa",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.esp2 = User.objects.create_user(
+            username="esp2r",
+            email="esp2r@t.com",
+            password="x",
+            first_name="Bia",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.caso = Caso.objects.create(
+            prontuario="11144477735",
+            descricao="x",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+
+    def test_especialista_assume(self):
+        self.client.force_authenticate(self.esp1)
+        resp = self.client.post(f"/api/casos/{self.caso.id}/assumir/")
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data["responsavel"], self.esp1.id)
+        self.caso.refresh_from_db()
+        self.assertEqual(self.caso.responsavel_id, self.esp1.id)
+
+    def test_aps_nao_assume(self):
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(f"/api/casos/{self.caso.id}/assumir/")
+        self.assertEqual(resp.status_code, 403)
+
+    def test_outro_especialista_assume_substitui(self):
+        self.caso.responsavel = self.esp1
+        self.caso.save()
+        self.client.force_authenticate(self.esp2)
+        resp = self.client.post(f"/api/casos/{self.caso.id}/assumir/")
+        self.assertEqual(resp.status_code, 200)
+        self.caso.refresh_from_db()
+        self.assertEqual(self.caso.responsavel_id, self.esp2.id)
+
+    def test_liberar_pelo_responsavel(self):
+        self.caso.responsavel = self.esp1
+        self.caso.save()
+        self.client.force_authenticate(self.esp1)
+        resp = self.client.post(f"/api/casos/{self.caso.id}/liberar/")
+        self.assertEqual(resp.status_code, 200)
+        self.caso.refresh_from_db()
+        self.assertIsNone(self.caso.responsavel_id)
+
+    def test_nao_responsavel_nao_libera(self):
+        self.caso.responsavel = self.esp1
+        self.caso.save()
+        self.client.force_authenticate(self.esp2)
+        resp = self.client.post(f"/api/casos/{self.caso.id}/liberar/")
+        self.assertEqual(resp.status_code, 403)

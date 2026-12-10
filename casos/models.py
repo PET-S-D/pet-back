@@ -89,6 +89,18 @@ class Caso(models.Model):
         help_text="Laudo/parecer do especialista, obrigatório no encerramento (S8-01).",
     )
 
+    # Especialista do destino que assumiu a condução do caso (quando a unidade
+    # tem vários especialistas). Opcional — o caso continua visível a toda a
+    # equipe; o responsável só sinaliza quem está tocando.
+    responsavel = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="casos_responsavel",
+        verbose_name="Responsável",
+    )
+
     # Profissionais convidados para a discussão (além do criador e da equipe
     # especializada do destino). Participam como "pleno": veem, comentam e
     # usam o chat — mas não fazem transições de estado.

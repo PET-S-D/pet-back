@@ -287,3 +287,99 @@ class AssumirCasoTests(APITestCase):
         self.client.force_authenticate(self.esp2)
         resp = self.client.post(f"/api/casos/{self.caso.id}/liberar/")
         self.assertEqual(resp.status_code, 403)
+
+
+class GestorUnidadeTests(APITestCase):
+    """Gestor de unidade: vê só os casos da própria unidade e aloca médicos."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS A", tipo=Unidade.Tipo.CAPS)
+        cls.caps2 = Unidade.objects.create(nome="CAPS B", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="apsg",
+            email="apsg@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="espg",
+            email="espg@t.com",
+            password="x",
+            first_name="Rafa",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.esp_outra = User.objects.create_user(
+            username="espo",
+            email="espo@t.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps2,
+        )
+        cls.gestor_unidade = User.objects.create_user(
+            username="gu",
+            email="gu@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+            unidade=cls.caps,
+        )
+        cls.gestor_geral = User.objects.create_user(
+            username="gg",
+            email="gg@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        cls.caso = Caso.objects.create(
+            prontuario="11144477735",
+            descricao="x",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+        cls.caso_outra = Caso.objects.create(
+            prontuario="22255588846",
+            descricao="y",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps2,
+            criador=cls.aps,
+        )
+
+    def test_gestor_unidade_ve_so_a_propria(self):
+        self.client.force_authenticate(self.gestor_unidade)
+        data = self.client.get("/api/casos/").data
+        ids = [c["id"] for c in data["results"]]
+        self.assertIn(self.caso.id, ids)
+        self.assertNotIn(self.caso_outra.id, ids)
+
+    def test_gestor_geral_ve_todos(self):
+        self.client.force_authenticate(self.gestor_geral)
+        data = self.client.get("/api/casos/").data
+        ids = [c["id"] for c in data["results"]]
+        self.assertIn(self.caso.id, ids)
+        self.assertIn(self.caso_outra.id, ids)
+
+    def test_gestor_unidade_aloca_especialista(self):
+        self.client.force_authenticate(self.gestor_unidade)
+        resp = self.client.post(
+            f"/api/casos/{self.caso.id}/alocar/", {"usuario": self.esp.id}
+        )
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data["responsavel"], self.esp.id)
+
+    def test_nao_aloca_especialista_de_outra_unidade(self):
+        self.client.force_authenticate(self.gestor_unidade)
+        resp = self.client.post(
+            f"/api/casos/{self.caso.id}/alocar/", {"usuario": self.esp_outra.id}
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_gestor_de_outra_unidade_nao_aloca(self):
+        # gestor da CAPS A não enxerga/aloca caso da CAPS B
+        self.client.force_authenticate(self.gestor_unidade)
+        resp = self.client.post(
+            f"/api/casos/{self.caso_outra.id}/alocar/", {"usuario": self.esp.id}
+        )
+        self.assertIn(resp.status_code, (403, 404))

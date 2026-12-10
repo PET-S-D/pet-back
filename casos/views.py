@@ -73,7 +73,8 @@ class CasoViewSet(
 
         # Escopo por perfil: APS vê os casos que criou; ESPECIALIZADO vê os
         # casos destinados à sua unidade; convidados veem os casos em que foram
-        # adicionados; GESTOR/ADMIN veem todos.
+        # adicionados; gestor de unidade (GESTOR com unidade) vê só os casos da
+        # própria unidade; gestor geral (GESTOR sem unidade) e ADMIN veem todos.
         perfil = getattr(user, "perfil", None)
         if perfil == User.Perfil.APS:
             qs = qs.filter(Q(criador=user) | Q(participantes_extra=user)).distinct()
@@ -81,6 +82,8 @@ class CasoViewSet(
             qs = qs.filter(
                 Q(unidade_destino=user.unidade) | Q(participantes_extra=user)
             ).distinct()
+        elif perfil == User.Perfil.GESTOR and user.unidade_id:
+            qs = qs.filter(unidade_destino=user.unidade)
 
         params = self.request.query_params
 
@@ -574,6 +577,63 @@ class CasoViewSet(
         caso.responsavel = None
         caso.save(update_fields=["responsavel", "updated_at"])
         return Response(CasoDetailSerializer(caso, context={"request": request}).data)
+
+    def _pode_alocar(self, user, caso):
+        """Gestor da unidade de destino ou admin podem alocar médicos."""
+        if user.perfil == User.Perfil.ADMIN:
+            return True
+        return (
+            user.perfil == User.Perfil.GESTOR
+            and user.unidade_id == caso.unidade_destino_id
+        )
+
+    @action(detail=True, methods=["post"], url_path="alocar")
+    def alocar(self, request, pk=None):
+        """
+        Gestor da unidade aloca/realoca o especialista responsável pelo caso.
+        Corpo: `usuario`=<id de um especialista da unidade de destino>.
+        """
+        caso = self.get_object()
+        if not self._pode_alocar(request.user, caso):
+            raise PermissionDenied(
+                "Apenas o gestor da unidade de destino pode alocar médicos."
+            )
+        uid = request.data.get("usuario")
+        especialista = User.objects.filter(
+            id=uid,
+            is_active=True,
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=caso.unidade_destino,
+        ).first()
+        if not especialista:
+            raise ValidationError(
+                {"usuario": "Selecione um especialista da unidade de destino."}
+            )
+        caso.responsavel = especialista
+        caso.save(update_fields=["responsavel", "updated_at"])
+        return Response(CasoDetailSerializer(caso, context={"request": request}).data)
+
+    @action(detail=True, methods=["get"], url_path="especialistas-unidade")
+    def especialistas_unidade(self, request, pk=None):
+        """Especialistas da unidade de destino (para o gestor alocar)."""
+        caso = self.get_object()
+        if not self._pode_alocar(request.user, caso):
+            raise PermissionDenied("Apenas o gestor da unidade pode ver a lista.")
+        esp = User.objects.filter(
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=caso.unidade_destino,
+            is_active=True,
+        ).order_by("first_name", "last_name")
+        return Response(
+            [
+                {
+                    "id": u.id,
+                    "nome": u.get_full_name() or u.get_username(),
+                    "responsavel": u.id == caso.responsavel_id,
+                }
+                for u in esp
+            ]
+        )
 
     @action(detail=True, methods=["get"], url_path="resumo")
     def resumo(self, request, pk=None):

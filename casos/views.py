@@ -19,7 +19,12 @@ from .serializers import (
     MensagemSerializer,
     TransicaoSerializer,
 )
-from .transitions import ESTADOS_QUE_EXIGEM_MOTIVO, papel_no_caso, pode_transicionar
+from .transitions import (
+    ESPECIALISTA_DESTINO,
+    ESTADOS_QUE_EXIGEM_MOTIVO,
+    papel_no_caso,
+    pode_transicionar,
+)
 
 User = get_user_model()
 
@@ -540,6 +545,35 @@ class CasoViewSet(
             )
         qs = qs.order_by("first_name", "last_name")[:20]
         return Response([self._user_min(u, None) for u in qs])
+
+    @action(detail=True, methods=["post"], url_path="assumir")
+    def assumir(self, request, pk=None):
+        """
+        Um especialista do destino assume a condução do caso (responsável).
+        Só especialista da unidade de destino; substitui o responsável anterior.
+        """
+        caso = self.get_object()
+        if papel_no_caso(request.user, caso) != ESPECIALISTA_DESTINO:
+            raise PermissionDenied(
+                "Apenas especialistas da unidade de destino podem assumir o caso."
+            )
+        caso.responsavel = request.user
+        caso.save(update_fields=["responsavel", "updated_at"])
+        return Response(CasoDetailSerializer(caso, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="liberar")
+    def liberar(self, request, pk=None):
+        """Libera o caso (remove o responsável). Só o responsável ou gestor/admin."""
+        caso = self.get_object()
+        eh_responsavel = caso.responsavel_id == request.user.id
+        eh_gestor = request.user.perfil in (User.Perfil.GESTOR, User.Perfil.ADMIN)
+        if not (eh_responsavel or eh_gestor):
+            raise PermissionDenied(
+                "Apenas o responsável atual ou um gestor podem liberar o caso."
+            )
+        caso.responsavel = None
+        caso.save(update_fields=["responsavel", "updated_at"])
+        return Response(CasoDetailSerializer(caso, context={"request": request}).data)
 
     @action(detail=True, methods=["get"], url_path="resumo")
     def resumo(self, request, pk=None):

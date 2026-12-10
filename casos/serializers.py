@@ -51,6 +51,9 @@ class CasoSerializer(serializers.ModelSerializer):
     unidade_origem_detail = UnidadeSerializer(source="unidade_origem", read_only=True)
     unidade_destino_detail = UnidadeSerializer(source="unidade_destino", read_only=True)
     criador_nome = serializers.CharField(source="criador.get_full_name", read_only=True)
+    responsavel_nome = serializers.CharField(
+        source="responsavel.get_full_name", read_only=True, default=None
+    )
     estado_display = serializers.CharField(source="get_estado_display", read_only=True)
     especialidade_nome = serializers.CharField(
         source="especialidade.nome", read_only=True, default=None
@@ -75,6 +78,8 @@ class CasoSerializer(serializers.ModelSerializer):
             "especialidade_nome",
             "criador",
             "criador_nome",
+            "responsavel",
+            "responsavel_nome",
             "estado",
             "estado_display",
             "parecer_final",
@@ -88,6 +93,7 @@ class CasoSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "unidade_origem",
             "criador",
+            "responsavel",
             "estado",
             "parecer_final",
             "created_at",

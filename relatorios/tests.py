@@ -341,3 +341,55 @@ class CargaUnidadesTests(APITestCase):
         self.assertEqual(data["unidades"][0]["por_estado"]["EM_DISCUSSAO"], 1)
         self.assertEqual(data["unidades"][1]["nome"], "Ambulatorio X")
         self.assertEqual(data["unidades"][1]["total"], 1)
+
+
+class RelatorioGestorUnidadeTests(APITestCase):
+    """Gestor de unidade vê relatórios só da própria unidade."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS A", tipo=Unidade.Tipo.CAPS)
+        cls.ambul = Unidade.objects.create(nome="Ambul", tipo=Unidade.Tipo.AMBULATORIO)
+        cls.aps = User.objects.create_user(
+            username="apsr",
+            email="apsr@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.gestor_u = User.objects.create_user(
+            username="gur",
+            email="gur@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+            unidade=cls.caps,
+        )
+        for i in range(3):
+            Caso.objects.create(
+                prontuario=f"A{i}",
+                descricao="d",
+                unidade_origem=cls.ubs,
+                unidade_destino=cls.caps,
+                criador=cls.aps,
+            )
+        Caso.objects.create(
+            prontuario="B0",
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.ambul,
+            criador=cls.aps,
+        )
+
+    def test_resumo_escopado_a_unidade(self):
+        self.client.force_authenticate(self.gestor_u)
+        data = self.client.get("/api/relatorios/resumo/").data
+        self.assertEqual(data["total"], 3)  # só os do CAPS A, não o do Ambul
+
+    def test_nao_escapa_passando_outra_unidade(self):
+        # tenta forçar outra unidade via query -> ignorado (continua a própria)
+        self.client.force_authenticate(self.gestor_u)
+        data = self.client.get(
+            "/api/relatorios/resumo/", {"unidade": self.ambul.id}
+        ).data
+        self.assertEqual(data["total"], 3)

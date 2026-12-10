@@ -106,6 +106,23 @@ DESTINOS = [
     ("Hamilton Falcão", Unidade.Tipo.AMBULATORIO),
 ]
 
+# Coordenadas aproximadas (bairro Benedito Bentes e serviços de referência em
+# Maceió/AL) — habilitam o mapa e o relatório geográfico. Ajuste quando houver
+# os endereços/pontos exatos.
+COORDS = {
+    "USF Aliomar Lins": (-9.5822, -35.7602),
+    "USF CAIC Benedito Bentes": (-9.5751, -35.7555),
+    "USF Carla Nogueira": (-9.5903, -35.7651),
+    "USF Dídimo Otto": (-9.5704, -35.7482),
+    "USF Frei Damião": (-9.5781, -35.7524),
+    "USF Robson Cavalcante": (-9.5884, -35.7451),
+    "CAPS Noraci Pedrosa": (-9.6012, -35.7402),
+    "UPA Benedito Bentes": (-9.5835, -35.7583),
+    "Hospital Portugal Ramalho": (-9.6331, -35.7352),
+    "Hospital Ib Gatto": (-9.6487, -35.7221),
+    "Hamilton Falcão": (-9.6603, -35.7108),
+}
+
 CONTAS = [
     ("aps.teste@matriciamente.local", "APS", "Ana", "APS Teste"),
     ("esp.teste@matriciamente.local", "ESPECIALIZADO", "Rafael", "Especialista Teste"),
@@ -160,6 +177,10 @@ class Command(BaseCommand):
             if not u.mapa_cobertura and os.path.exists(caminho):
                 with open(caminho, "rb") as fh:
                     u.mapa_cobertura.save(arquivo, File(fh), save=True)
+            coord = COORDS.get(nome)
+            if coord and u.latitude is None:
+                u.latitude, u.longitude = coord
+                u.save(update_fields=["latitude", "longitude"])
             usf_por_nome[nome] = u
 
         # 3) Destinos especializados
@@ -174,6 +195,10 @@ class Command(BaseCommand):
                     "ativa": True,
                 },
             )
+            coord = COORDS.get(nome)
+            if coord and u.latitude is None:
+                u.latitude, u.longitude = coord
+                u.save(update_fields=["latitude", "longitude"])
             dest[nome] = u
 
         # 4) Contas de teste (uma por perfil)

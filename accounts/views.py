@@ -154,6 +154,43 @@ class EquipeUnidadeView(APIView):
         }
         return Response([_membro_payload(u, carga) for u in membros])
 
+    def post(self, request):
+        """Cadastra um especialista na unidade (gestor da unidade ou admin)."""
+        unidade_id = _unidade_do_gestor(request)
+        if unidade_id is None:
+            raise PermissionDenied(
+                "Apenas gestor de unidade (ou admin com ?unidade) pode cadastrar."
+            )
+        d = request.data
+        email = (d.get("email") or "").strip().lower()
+        first = (d.get("first_name") or "").strip()
+        last = (d.get("last_name") or "").strip()
+        senha = d.get("senha") or ""
+        erros = {}
+        if not email:
+            erros["email"] = "Informe o e-mail."
+        elif User.objects.filter(email__iexact=email).exists():
+            erros["email"] = "Já existe um usuário com este e-mail."
+        if not first:
+            erros["first_name"] = "Informe o nome."
+        if len(senha) < 8:
+            erros["senha"] = "A senha deve ter ao menos 8 caracteres."
+        if erros:
+            raise ValidationError(erros)
+
+        usuario = User(
+            username=email,
+            email=email,
+            first_name=first,
+            last_name=last,
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade_id=unidade_id,
+            is_active=True,
+        )
+        usuario.set_password(senha)
+        usuario.save()
+        return Response(_membro_payload(usuario, {}), status=201)
+
 
 class EquipeMembroAtivoView(APIView):
     """Ativa/desativa um profissional da unidade (gestor da unidade ou admin)."""

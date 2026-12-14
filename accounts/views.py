@@ -13,7 +13,14 @@ from django.db.models import Count
 from rest_framework.parsers import FormParser, MultiPartParser
 
 from .geo import haversine_km, tem_coordenadas
-from .models import Disponibilidade, Especialidade, Territorio, Unidade, User
+from .models import (
+    Disponibilidade,
+    Especialidade,
+    SolicitacaoDesativacao,
+    Territorio,
+    Unidade,
+    User,
+)
 from .pdf_unidades import gerar_pdf_unidades
 from .serializers import (
     DisponibilidadeSerializer,
@@ -198,20 +205,16 @@ class EquipeMembroAtivoView(APIView):
     permission_classes = [IsAuthenticated]
 
     def patch(self, request, user_id):
-        u = request.user
+        # Ativar/desativar diretamente é só do ADMIN. O gestor de unidade
+        # precisa SOLICITAR a desativação (fluxo de aprovação).
+        if request.user.perfil != User.Perfil.ADMIN:
+            raise PermissionDenied(
+                "Apenas um administrador altera o status direto. O gestor deve "
+                "solicitar a desativação."
+            )
         alvo = User.objects.filter(id=user_id).first()
         if not alvo:
             raise NotFound("Profissional não encontrado.")
-        eh_admin = u.perfil == User.Perfil.ADMIN
-        eh_gestor_da_unidade = (
-            u.perfil == User.Perfil.GESTOR
-            and u.unidade_id
-            and alvo.unidade_id == u.unidade_id
-        )
-        if not (eh_admin or eh_gestor_da_unidade):
-            raise PermissionDenied(
-                "Apenas o gestor da unidade do profissional pode alterá-lo."
-            )
         ativo = request.data.get("is_active")
         if ativo is None:
             raise ValidationError({"is_active": "Informe is_active (true/false)."})
@@ -222,6 +225,114 @@ class EquipeMembroAtivoView(APIView):
 
         n = Caso.objects.filter(responsavel=alvo, estado__in=ESTADOS_ABERTOS).count()
         return Response(_membro_payload(alvo, {alvo.id: n}))
+
+
+def _solicitacao_payload(s):
+    def nome(u):
+        return (u.get_full_name() or u.get_username()) if u else None
+
+    return {
+        "id": s.id,
+        "alvo": s.alvo_id,
+        "alvo_nome": nome(s.alvo),
+        "unidade_nome": s.unidade.nome if s.unidade else None,
+        "solicitante_nome": nome(s.solicitante),
+        "motivo": s.motivo,
+        "status": s.status,
+        "motivo_decisao": s.motivo_decisao,
+        "created_at": s.created_at,
+        "decidido_em": s.decidido_em,
+    }
+
+
+class SolicitacaoDesativacaoView(APIView):
+    """
+    Pedidos de desativação de profissional.
+
+    GET: admin vê os pendentes (ou ?status=); gestor vê os próprios.
+    POST: gestor de unidade solicita desativar um especialista da sua unidade.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        u = request.user
+        qs = SolicitacaoDesativacao.objects.select_related(
+            "alvo", "solicitante", "unidade"
+        )
+        if u.perfil == User.Perfil.ADMIN:
+            status_q = request.query_params.get("status", "PENDENTE")
+            if status_q:
+                qs = qs.filter(status=status_q)
+        elif u.perfil == User.Perfil.GESTOR:
+            qs = qs.filter(solicitante=u)
+        else:
+            raise PermissionDenied("Sem acesso às solicitações.")
+        return Response([_solicitacao_payload(s) for s in qs])
+
+    def post(self, request):
+        u = request.user
+        if u.perfil != User.Perfil.GESTOR or not u.unidade_id:
+            raise PermissionDenied(
+                "Apenas gestor de unidade pode solicitar desativação."
+            )
+        alvo = User.objects.filter(
+            id=request.data.get("usuario"),
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade_id=u.unidade_id,
+            is_active=True,
+        ).first()
+        if not alvo:
+            raise ValidationError(
+                {"usuario": "Selecione um profissional ativo da sua unidade."}
+            )
+        if SolicitacaoDesativacao.objects.filter(
+            alvo=alvo, status=SolicitacaoDesativacao.Status.PENDENTE
+        ).exists():
+            raise ValidationError(
+                {
+                    "usuario": "Já existe uma solicitação pendente para este profissional."
+                }
+            )
+        s = SolicitacaoDesativacao.objects.create(
+            alvo=alvo,
+            solicitante=u,
+            unidade_id=u.unidade_id,
+            motivo=(request.data.get("motivo") or "").strip(),
+        )
+        return Response(_solicitacao_payload(s), status=201)
+
+
+class SolicitacaoDecidirView(APIView):
+    """Admin aceita ou recusa uma solicitação de desativação."""
+
+    permission_classes = [IsAuthenticated, IsAdminPerfil]
+
+    def post(self, request, pk):
+        from django.utils import timezone
+
+        s = SolicitacaoDesativacao.objects.filter(id=pk).first()
+        if not s:
+            raise NotFound("Solicitação não encontrada.")
+        if s.status != SolicitacaoDesativacao.Status.PENDENTE:
+            raise ValidationError({"status": "Solicitação já decidida."})
+        acao = (request.data.get("acao") or "").lower()
+        if acao not in ("aceitar", "recusar"):
+            raise ValidationError({"acao": "Use 'aceitar' ou 'recusar'."})
+        if acao == "aceitar":
+            s.status = SolicitacaoDesativacao.Status.ACEITA
+            if s.alvo:
+                s.alvo.is_active = False
+                s.alvo.save(update_fields=["is_active"])
+        else:
+            s.status = SolicitacaoDesativacao.Status.RECUSADA
+        s.decidido_por = request.user
+        s.decidido_em = timezone.now()
+        s.motivo_decisao = (request.data.get("motivo") or "").strip()
+        s.save(
+            update_fields=["status", "decidido_por", "decidido_em", "motivo_decisao"]
+        )
+        return Response(_solicitacao_payload(s))
 
 
 class EspecialidadeViewSet(viewsets.ModelViewSet):

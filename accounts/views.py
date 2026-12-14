@@ -25,11 +25,13 @@ from .pdf_unidades import gerar_pdf_unidades
 from .serializers import (
     DisponibilidadeSerializer,
     EspecialidadeSerializer,
+    LoginComOTPSerializer,
     TerritorioSerializer,
     UnidadeSerializer,
     UserSerializer,
 )
 from .permissions import IsAdminOuGestorOuLeitura, IsAdminPerfil
+from . import totp
 
 
 class LoginView(TokenObtainPairView):
@@ -37,11 +39,66 @@ class LoginView(TokenObtainPairView):
     Login (obtenção de tokens) com rate limiting dedicado (S11-03).
 
     Usa um escopo de throttle próprio ("login") para conter tentativas de
-    força-bruta de credenciais sem afetar os demais endpoints.
+    força-bruta de credenciais sem afetar os demais endpoints. Quando o usuário
+    tem 2FA ativo, o serializer também exige o código TOTP.
     """
 
+    serializer_class = LoginComOTPSerializer
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
+
+
+class TwoFactorSetupView(APIView):
+    """Inicia a configuração de 2FA (TOTP). Restrito a admin/gestor."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if request.user.perfil not in (User.Perfil.ADMIN, User.Perfil.GESTOR):
+            raise PermissionDenied("2FA disponível apenas para admin e gestor.")
+        secret = totp.gerar_secret()
+        request.user.otp_secret = secret
+        request.user.otp_enabled = False
+        request.user.save(update_fields=["otp_secret", "otp_enabled"])
+        return Response(
+            {
+                "secret": secret,
+                "otpauth_uri": totp.otpauth_uri(secret, request.user.email),
+            }
+        )
+
+
+class TwoFactorConfirmView(APIView):
+    """Confirma o 2FA validando o primeiro código do autenticador."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        codigo = request.data.get("codigo", "")
+        if not request.user.otp_secret:
+            raise ValidationError({"detail": "Inicie a configuração do 2FA antes."})
+        if not totp.verificar(request.user.otp_secret, codigo):
+            raise ValidationError({"codigo": "Código inválido."})
+        request.user.otp_enabled = True
+        request.user.save(update_fields=["otp_enabled"])
+        return Response({"otp_enabled": True})
+
+
+class TwoFactorDisableView(APIView):
+    """Desativa o 2FA (exige um código válido para evitar desativação indevida)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        if not request.user.otp_enabled:
+            return Response({"otp_enabled": False})
+        codigo = request.data.get("codigo", "")
+        if not totp.verificar(request.user.otp_secret, codigo):
+            raise ValidationError({"codigo": "Código inválido."})
+        request.user.otp_enabled = False
+        request.user.otp_secret = ""
+        request.user.save(update_fields=["otp_enabled", "otp_secret"])
+        return Response({"otp_enabled": False})
 
 
 class MinhaDisponibilidadeView(APIView):

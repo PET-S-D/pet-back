@@ -11,6 +11,9 @@ from .views import (
     LoginView,
     MinhaDisponibilidadeView,
     TerritorioViewSet,
+    TwoFactorConfirmView,
+    TwoFactorDisableView,
+    TwoFactorSetupView,
     UserMeView,
     UserViewSet,
     UnidadeViewSet,
@@ -47,5 +50,8 @@ urlpatterns = [
         MinhaDisponibilidadeView.as_view(),
         name="minha_disponibilidade",
     ),
+    path("2fa/setup/", TwoFactorSetupView.as_view(), name="2fa_setup"),
+    path("2fa/confirm/", TwoFactorConfirmView.as_view(), name="2fa_confirm"),
+    path("2fa/disable/", TwoFactorDisableView.as_view(), name="2fa_disable"),
     path("", include(router.urls)),
 ]

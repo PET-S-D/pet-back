@@ -224,6 +224,19 @@ class User(AbstractUser):
         ),
     )
 
+    # Segundo fator (TOTP) — oferecido a admin/gestor (S11-03). O segredo só é
+    # efetivado em `otp_enabled` após o usuário confirmar um código válido.
+    otp_secret = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        verbose_name="Segredo TOTP",
+    )
+    otp_enabled = models.BooleanField(
+        default=False,
+        verbose_name="2FA ativo",
+    )
+
     # Campo obrigatório para login via email
     USERNAME_FIELD = "email"
     # Remove email dos REQUIRED_FIELDS pois já é USERNAME_FIELD

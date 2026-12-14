@@ -20,6 +20,7 @@ class Notificacao(models.Model):
         CONVIDADO = "CONVIDADO", "Adicionado à discussão"
         DECISAO_DESATIVACAO = "DECISAO_DESATIVACAO", "Decisão de desativação"
         DECISAO_CADASTRO = "DECISAO_CADASTRO", "Decisão de cadastro"
+        DECISAO_ALOCACAO = "DECISAO_ALOCACAO", "Decisão de alocação"
 
     destinatario = models.ForeignKey(
         settings.AUTH_USER_MODEL,

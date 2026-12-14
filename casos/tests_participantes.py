@@ -361,13 +361,40 @@ class GestorUnidadeTests(APITestCase):
         self.assertIn(self.caso.id, ids)
         self.assertIn(self.caso_outra.id, ids)
 
-    def test_gestor_unidade_aloca_especialista(self):
+    def test_gestor_unidade_aloca_abre_solicitacao(self):
+        # Gestor não aloca direto: abre solicitação (admin aprova).
         self.client.force_authenticate(self.gestor_unidade)
         resp = self.client.post(
             f"/api/casos/{self.caso.id}/alocar/", {"usuario": self.esp.id}
         )
-        self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(resp.data["responsavel"], self.esp.id)
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.assertEqual(resp.data["tipo"], "ALOCACAO")
+        self.assertEqual(resp.data["status"], "PENDENTE")
+        self.caso.refresh_from_db()
+        self.assertIsNone(self.caso.responsavel_id)
+
+    def test_admin_aprova_alocacao_define_responsavel(self):
+        from accounts.models import User as U
+
+        admin = U.objects.create_user(
+            username="adal",
+            email="adal@t.com",
+            password="x",
+            perfil=U.Perfil.ADMIN,
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.client.force_authenticate(self.gestor_unidade)
+        sid = self.client.post(
+            f"/api/casos/{self.caso.id}/alocar/", {"usuario": self.esp.id}
+        ).data["id"]
+        self.client.force_authenticate(admin)
+        dec = self.client.post(
+            f"/api/auth/solicitacoes-desativacao/{sid}/decidir/", {"acao": "aceitar"}
+        )
+        self.assertEqual(dec.status_code, 200, dec.data)
+        self.caso.refresh_from_db()
+        self.assertEqual(self.caso.responsavel_id, self.esp.id)
 
     def test_nao_aloca_especialista_de_outra_unidade(self):
         self.client.force_authenticate(self.gestor_unidade)

@@ -609,9 +609,40 @@ class CasoViewSet(
             raise ValidationError(
                 {"usuario": "Selecione um especialista da unidade de destino."}
             )
-        caso.responsavel = especialista
-        caso.save(update_fields=["responsavel", "updated_at"])
-        return Response(CasoDetailSerializer(caso, context={"request": request}).data)
+
+        # Admin aloca direto; gestor abre solicitação para aprovação do admin.
+        if request.user.perfil == User.Perfil.ADMIN:
+            caso.responsavel = especialista
+            caso.save(update_fields=["responsavel", "updated_at"])
+            return Response(
+                CasoDetailSerializer(caso, context={"request": request}).data
+            )
+
+        from accounts.models import SolicitacaoDesativacao
+
+        if SolicitacaoDesativacao.objects.filter(
+            tipo=SolicitacaoDesativacao.Tipo.ALOCACAO,
+            status=SolicitacaoDesativacao.Status.PENDENTE,
+            dados__caso_id=caso.id,
+        ).exists():
+            raise ValidationError(
+                {"usuario": "Já há uma solicitação de alocação pendente para o caso."}
+            )
+        s = SolicitacaoDesativacao.objects.create(
+            tipo=SolicitacaoDesativacao.Tipo.ALOCACAO,
+            solicitante=request.user,
+            unidade=caso.unidade_destino,
+            dados={
+                "caso_id": caso.id,
+                "caso_prontuario": caso.prontuario,
+                "especialista_id": especialista.id,
+                "especialista_nome": especialista.get_full_name()
+                or especialista.get_username(),
+            },
+        )
+        from accounts.views import _solicitacao_payload
+
+        return Response(_solicitacao_payload(s), status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["get"], url_path="especialistas-unidade")
     def especialistas_unidade(self, request, pk=None):

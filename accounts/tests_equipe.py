@@ -63,14 +63,15 @@ class EquipeUnidadeTests(APITestCase):
         membro = next(m for m in data if m["id"] == self.esp.id)
         self.assertEqual(membro["casos_ativos"], 1)
 
-    def test_gestor_desativa_membro(self):
+    def test_gestor_nao_desativa_direto(self):
+        # Desativação direta é só do admin; gestor precisa solicitar.
         self.client.force_authenticate(self.gestor)
         resp = self.client.patch(
             f"/api/auth/equipe/{self.esp.id}/ativo/", {"is_active": False}
         )
-        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.status_code, 403)
         self.esp.refresh_from_db()
-        self.assertFalse(self.esp.is_active)
+        self.assertTrue(self.esp.is_active)
 
     def test_gestor_nao_gere_outra_unidade(self):
         self.client.force_authenticate(self.gestor)
@@ -135,3 +136,93 @@ class EquipeCadastroTests(APITestCase):
             {"first_name": "X", "email": "x2@t.com", "senha": "123"},
         )
         self.assertEqual(resp.status_code, 400)
+
+
+class SolicitacaoDesativacaoTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.caps = Unidade.objects.create(nome="CAPS A", tipo=Unidade.Tipo.CAPS)
+        cls.esp = User.objects.create_user(
+            username="es",
+            email="es@t.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gs",
+            email="gs@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+            unidade=cls.caps,
+        )
+        cls.admin = User.objects.create_user(
+            username="ad",
+            email="ad@t.com",
+            password="x",
+            perfil=User.Perfil.ADMIN,
+            is_staff=True,
+            is_superuser=True,
+        )
+
+    def test_gestor_nao_desativa_direto(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.patch(
+            f"/api/auth/equipe/{self.esp.id}/ativo/", {"is_active": False}
+        )
+        self.assertEqual(resp.status_code, 403)
+        self.esp.refresh_from_db()
+        self.assertTrue(self.esp.is_active)
+
+    def test_gestor_solicita_e_admin_aceita(self):
+        self.client.force_authenticate(self.gestor)
+        r = self.client.post(
+            "/api/auth/solicitacoes-desativacao/",
+            {"usuario": self.esp.id, "motivo": "saiu da equipe"},
+        )
+        self.assertEqual(r.status_code, 201, r.data)
+        sid = r.data["id"]
+        self.esp.refresh_from_db()
+        self.assertTrue(self.esp.is_active)  # ainda ativo até aprovar
+
+        self.client.force_authenticate(self.admin)
+        pend = self.client.get("/api/auth/solicitacoes-desativacao/").data
+        self.assertEqual(len(pend), 1)
+        dec = self.client.post(
+            f"/api/auth/solicitacoes-desativacao/{sid}/decidir/", {"acao": "aceitar"}
+        )
+        self.assertEqual(dec.status_code, 200, dec.data)
+        self.esp.refresh_from_db()
+        self.assertFalse(self.esp.is_active)
+
+    def test_admin_recusa_nao_desativa(self):
+        self.client.force_authenticate(self.gestor)
+        sid = self.client.post(
+            "/api/auth/solicitacoes-desativacao/", {"usuario": self.esp.id}
+        ).data["id"]
+        self.client.force_authenticate(self.admin)
+        self.client.post(
+            f"/api/auth/solicitacoes-desativacao/{sid}/decidir/", {"acao": "recusar"}
+        )
+        self.esp.refresh_from_db()
+        self.assertTrue(self.esp.is_active)
+
+    def test_gestor_nao_decide(self):
+        self.client.force_authenticate(self.gestor)
+        sid = self.client.post(
+            "/api/auth/solicitacoes-desativacao/", {"usuario": self.esp.id}
+        ).data["id"]
+        resp = self.client.post(
+            f"/api/auth/solicitacoes-desativacao/{sid}/decidir/", {"acao": "aceitar"}
+        )
+        self.assertEqual(resp.status_code, 403)
+
+    def test_solicitacao_duplicada_400(self):
+        self.client.force_authenticate(self.gestor)
+        self.client.post(
+            "/api/auth/solicitacoes-desativacao/", {"usuario": self.esp.id}
+        )
+        r2 = self.client.post(
+            "/api/auth/solicitacoes-desativacao/", {"usuario": self.esp.id}
+        )
+        self.assertEqual(r2.status_code, 400)

@@ -5,6 +5,8 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from .views import (
     EquipeMembroAtivoView,
     EquipeUnidadeView,
+    SolicitacaoDecidirView,
+    SolicitacaoDesativacaoView,
     EspecialidadeViewSet,
     LoginView,
     MinhaDisponibilidadeView,
@@ -29,6 +31,16 @@ urlpatterns = [
         "equipe/<int:user_id>/ativo/",
         EquipeMembroAtivoView.as_view(),
         name="equipe_membro_ativo",
+    ),
+    path(
+        "solicitacoes-desativacao/",
+        SolicitacaoDesativacaoView.as_view(),
+        name="solicitacoes_desativacao",
+    ),
+    path(
+        "solicitacoes-desativacao/<int:pk>/decidir/",
+        SolicitacaoDecidirView.as_view(),
+        name="solicitacao_decidir",
     ),
     path(
         "me/disponibilidade/",

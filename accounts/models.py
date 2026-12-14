@@ -304,3 +304,64 @@ class Disponibilidade(models.Model):
             f"{self.usuario_id} — {self.get_dia_semana_display()} "
             f"{self.hora_inicio:%H:%M}–{self.hora_fim:%H:%M}"
         )
+
+
+class SolicitacaoDesativacao(models.Model):
+    """
+    Pedido de um gestor de unidade para desativar um profissional. Precisa ser
+    aceito por um administrador do sistema para que a desativação ocorra.
+    """
+
+    class Status(models.TextChoices):
+        PENDENTE = "PENDENTE", "Pendente"
+        ACEITA = "ACEITA", "Aceita"
+        RECUSADA = "RECUSADA", "Recusada"
+
+    alvo = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="solicitacoes_desativacao",
+        verbose_name="Profissional",
+    )
+    solicitante = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="solicitacoes_feitas",
+        verbose_name="Solicitante",
+    )
+    unidade = models.ForeignKey(
+        "accounts.Unidade",
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="solicitacoes_desativacao",
+        verbose_name="Unidade",
+    )
+    motivo = models.TextField(blank=True, verbose_name="Motivo")
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDENTE,
+        verbose_name="Status",
+    )
+    decidido_por = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="solicitacoes_decididas",
+        verbose_name="Decidido por",
+    )
+    motivo_decisao = models.TextField(blank=True, verbose_name="Motivo da decisão")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Criada em")
+    decidido_em = models.DateTimeField(
+        null=True, blank=True, verbose_name="Decidida em"
+    )
+
+    class Meta:
+        verbose_name = "Solicitação de desativação"
+        verbose_name_plural = "Solicitações de desativação"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Desativar {self.alvo_id} ({self.status})"

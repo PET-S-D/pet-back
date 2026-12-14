@@ -1,8 +1,10 @@
 from urllib.parse import urlparse
 
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.contrib.auth import get_user_model
 from .models import Disponibilidade, Especialidade, Territorio, Unidade
+from .totp import verificar as verificar_totp
 
 User = get_user_model()
 
@@ -127,8 +129,10 @@ class UserSerializer(serializers.ModelSerializer):
             "unidade",
             "unidade_detail",
             "receber_emails",
+            "otp_enabled",
             "password",
         ]
+        read_only_fields = ["otp_enabled"]
 
     def validate_email(self, value):
         qs = User.objects.filter(email=value)
@@ -156,3 +160,21 @@ class UserSerializer(serializers.ModelSerializer):
             instance.set_password(password)
         instance.save()
         return instance
+
+
+class LoginComOTPSerializer(TokenObtainPairSerializer):
+    """Login JWT que exige o segundo fator quando o usuário tem 2FA ativo."""
+
+    def validate(self, attrs):
+        codigo = (self.initial_data.get("otp") or "").strip()
+        data = super().validate(attrs)  # autentica e define self.user
+        if self.user.otp_enabled:
+            if not codigo:
+                raise serializers.ValidationError(
+                    {"otp_required": True, "detail": "Código de verificação exigido."}
+                )
+            if not verificar_totp(self.user.otp_secret, codigo):
+                raise serializers.ValidationError(
+                    {"otp": "Código de verificação inválido."}
+                )
+        return data

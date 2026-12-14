@@ -5,6 +5,7 @@ Django settings for core project.
 import sys
 from pathlib import Path
 
+from celery.schedules import crontab
 from decouple import config, Csv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -16,6 +17,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # ===========================================================================
 
 SECRET_KEY = config("SECRET_KEY")
+
+# Criptografia em repouso dos campos clínicos (LGPD). Chave Fernet dedicada
+# (urlsafe-base64, 32 bytes). Vazia => derivada do SECRET_KEY (ver casos/fields).
+# Em produção, defina uma chave própria e guarde-a em segredo, separada do BD.
+FIELD_ENCRYPTION_KEY = config("FIELD_ENCRYPTION_KEY", default="")
 
 DEBUG = config("DEBUG", default=False, cast=bool)
 
@@ -316,7 +322,12 @@ CELERY_BEAT_SCHEDULE = {
     "verificar-lembretes-reuniao": {
         "task": "agendamento.tasks.verificar_lembretes",
         "schedule": 300.0,
-    }
+    },
+    # Expurgo LGPD: anonimiza casos encerrados além do prazo, 1x/dia (03:30).
+    "anonimizar-casos-retencao": {
+        "task": "casos.tasks.anonimizar_casos_periodico",
+        "schedule": crontab(hour=3, minute=30),
+    },
 }
 
 

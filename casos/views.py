@@ -133,6 +133,52 @@ class CasoViewSet(
         if not recente:
             AcessoCaso.objects.create(caso=caso, usuario=user)
 
+    @action(detail=False, methods=["get"], url_path="acessos-paciente")
+    def acessos_paciente(self, request):
+        """
+        Auditoria de acessos por paciente (direito LGPD de saber quem acessou).
+
+        Agrega todos os acessos aos casos de um CPF, respeitando o escopo do
+        usuário (gestor vê só a própria unidade). Restrito a gestor/admin.
+        """
+        if request.user.perfil not in (User.Perfil.GESTOR, User.Perfil.ADMIN):
+            raise PermissionDenied(
+                "Apenas gestor/admin podem ver a auditoria de acesso."
+            )
+        cpf = "".join(ch for ch in request.query_params.get("cpf", "") if ch.isdigit())
+        if not cpf:
+            raise ValidationError({"cpf": "Informe o CPF do paciente."})
+
+        # Escopo: casos que o usuário já enxerga (get_queryset aplica o perfil).
+        casos_ids = (
+            self.get_queryset().filter(prontuario=cpf).values_list("id", flat=True)
+        )
+        registros = (
+            AcessoCaso.objects.filter(caso_id__in=list(casos_ids))
+            .select_related("usuario", "caso")
+            .order_by("-created_at")[:300]
+        )
+        return Response(
+            {
+                "cpf": cpf,
+                "casos": len(casos_ids),
+                "acessos": [
+                    {
+                        "id": a.id,
+                        "caso_id": a.caso_id,
+                        "usuario": (
+                            a.usuario.get_full_name() or a.usuario.get_username()
+                            if a.usuario
+                            else "—"
+                        ),
+                        "perfil": a.usuario.perfil if a.usuario else None,
+                        "quando": a.created_at,
+                    }
+                    for a in registros
+                ],
+            }
+        )
+
     @action(detail=True, methods=["get"], url_path="acessos")
     def acessos(self, request, pk=None):
         """Auditoria: quem acessou o caso. Restrito a gestor/admin."""

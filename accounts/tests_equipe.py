@@ -82,3 +82,56 @@ class EquipeUnidadeTests(APITestCase):
     def test_aps_nao_acessa_equipe(self):
         self.client.force_authenticate(self.aps)
         self.assertEqual(self.client.get("/api/auth/equipe/").status_code, 403)
+
+
+class EquipeCadastroTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.caps = Unidade.objects.create(nome="CAPS A", tipo=Unidade.Tipo.CAPS)
+        cls.gestor = User.objects.create_user(
+            username="gc",
+            email="gc@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+            unidade=cls.caps,
+        )
+
+    def test_gestor_cadastra_especialista_na_unidade(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.post(
+            "/api/auth/equipe/",
+            {
+                "first_name": "Nova",
+                "last_name": "Médica",
+                "email": "nova@t.com",
+                "senha": "senhaforte1",
+            },
+        )
+        self.assertEqual(resp.status_code, 201, resp.data)
+        novo = User.objects.get(email="nova@t.com")
+        self.assertEqual(novo.perfil, User.Perfil.ESPECIALIZADO)
+        self.assertEqual(novo.unidade_id, self.caps.id)
+        self.assertTrue(novo.check_password("senhaforte1"))
+
+    def test_email_duplicado_400(self):
+        User.objects.create_user(
+            username="dup",
+            email="dup@t.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=self.caps,
+        )
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.post(
+            "/api/auth/equipe/",
+            {"first_name": "X", "email": "dup@t.com", "senha": "senhaforte1"},
+        )
+        self.assertEqual(resp.status_code, 400)
+
+    def test_senha_curta_400(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.post(
+            "/api/auth/equipe/",
+            {"first_name": "X", "email": "x2@t.com", "senha": "123"},
+        )
+        self.assertEqual(resp.status_code, 400)

@@ -252,7 +252,20 @@ class CasoViewSet(
                 raise ValidationError(
                     {"parecer": "O parecer final é obrigatório para encerrar o caso."}
                 )
+            desfecho = serializer.validated_data.get("desfecho", "")
+            if not desfecho:
+                raise ValidationError(
+                    {"desfecho": "Informe o desfecho do caso para encerrar."}
+                )
             caso.parecer_final = parecer
+            caso.desfecho = desfecho
+            caso.conduta = serializer.validated_data.get("conduta", "").strip()
+            caso.plano_acompanhamento = serializer.validated_data.get(
+                "plano_acompanhamento", ""
+            ).strip()
+            caso.sinais_alerta = serializer.validated_data.get(
+                "sinais_alerta", ""
+            ).strip()
 
         caso._autor = request.user
         caso._motivo = motivo

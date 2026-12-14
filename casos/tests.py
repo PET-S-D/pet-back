@@ -738,10 +738,10 @@ class CasoTransicaoAuditoriaTests(APITestCase):
 
     def _transicao(self, user, estado, motivo="", parecer=""):
         self.client.force_authenticate(user)
-        return self.client.post(
-            f"/api/casos/{self.caso.id}/transicao/",
-            {"estado": estado, "motivo": motivo, "parecer": parecer},
-        )
+        corpo = {"estado": estado, "motivo": motivo, "parecer": parecer}
+        if estado == "ENCERRADO":
+            corpo["desfecho"] = "RESOLVIDO_APS"
+        return self.client.post(f"/api/casos/{self.caso.id}/transicao/", corpo)
 
     def test_fluxo_completo_gera_trilha_de_auditoria(self):
         # abertura já criou 1 registro
@@ -939,19 +939,35 @@ class CasoEncerramentoTests(APITestCase):
         self.assertEqual(resp.status_code, 400)
         self.assertIn("parecer", resp.data)
 
-    def test_encerrar_com_parecer_ok(self):
+    def test_encerrar_sem_desfecho_400(self):
+        self.client.force_authenticate(self.esp)
+        resp = self.client.post(
+            self._url(), {"estado": "ENCERRADO", "parecer": "Laudo."}
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("desfecho", resp.data)
+
+    def test_encerrar_com_parecer_e_devolutiva_ok(self):
         self.client.force_authenticate(self.esp)
         resp = self.client.post(
             self._url(),
             {
                 "estado": "ENCERRADO",
                 "parecer": "Conduta definida; alta do matriciamento.",
+                "desfecho": "RESOLVIDO_APS",
+                "conduta": "Manter sertralina 50mg; reavaliar em 30 dias.",
+                "plano_acompanhamento": "Consulta APS mensal.",
+                "sinais_alerta": "Ideação suicida -> reencaminhar.",
             },
         )
         self.assertEqual(resp.status_code, 200)
         self.caso.refresh_from_db()
         self.assertEqual(self.caso.estado, Caso.Estado.ENCERRADO)
         self.assertIn("Conduta definida", self.caso.parecer_final)
+        self.assertEqual(self.caso.desfecho, Caso.Desfecho.RESOLVIDO_APS)
+        self.assertIn("sertralina", self.caso.conduta)
+        self.assertIn("mensal", self.caso.plano_acompanhamento)
+        self.assertIn("reencaminhar", self.caso.sinais_alerta)
 
     def test_aps_nao_pode_encerrar_403(self):
         self.client.force_authenticate(self.aps)

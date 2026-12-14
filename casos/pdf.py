@@ -71,6 +71,12 @@ def montar_secoes(caso):
         "dados": dados,
         "descricao": caso.descricao,
         "parecer": caso.parecer_final,
+        "desfecho": caso.get_desfecho_display() if caso.desfecho else "",
+        "devolutiva": {
+            "conduta": caso.conduta,
+            "plano_acompanhamento": caso.plano_acompanhamento,
+            "sinais_alerta": caso.sinais_alerta,
+        },
         "historico": historico,
         "comentarios": comentarios,
         "feedback": feedback,
@@ -135,6 +141,22 @@ def gerar_pdf_caso(caso) -> bytes:
             Paragraph("Parecer final", h_sec),
             Paragraph(secoes["parecer"], corpo),
         ]
+
+    if secoes.get("desfecho"):
+        story.append(Paragraph(f"<b>Desfecho:</b> {secoes['desfecho']}", corpo))
+
+    dev = secoes.get("devolutiva") or {}
+    if any(dev.values()):
+        story.append(Paragraph("Devolutiva à APS", h_sec))
+        rotulos = [
+            ("conduta", "Conduta proposta"),
+            ("plano_acompanhamento", "Plano de acompanhamento"),
+            ("sinais_alerta", "Sinais de alerta"),
+        ]
+        for chave, rotulo in rotulos:
+            if dev.get(chave):
+                story.append(Paragraph(f"<b>{rotulo}:</b> {dev[chave]}", corpo))
+                story.append(Spacer(1, 4))
 
     story.append(Paragraph("Linha do tempo", h_sec))
     if secoes["historico"]:

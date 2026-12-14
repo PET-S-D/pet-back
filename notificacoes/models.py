@@ -19,6 +19,7 @@ class Notificacao(models.Model):
         FEEDBACK = "FEEDBACK", "Solicitação de avaliação"
         CONVIDADO = "CONVIDADO", "Adicionado à discussão"
         DECISAO_DESATIVACAO = "DECISAO_DESATIVACAO", "Decisão de desativação"
+        DECISAO_CADASTRO = "DECISAO_CADASTRO", "Decisão de cadastro"
 
     destinatario = models.ForeignKey(
         settings.AUTH_USER_MODEL,

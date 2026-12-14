@@ -162,7 +162,12 @@ class EquipeUnidadeView(APIView):
         return Response([_membro_payload(u, carga) for u in membros])
 
     def post(self, request):
-        """Cadastra um especialista na unidade (gestor da unidade ou admin)."""
+        """
+        Solicita o cadastro de um especialista na unidade (gestor) — criado só
+        após aprovação do admin. Admin pode criar direto.
+        """
+        from django.contrib.auth.hashers import make_password
+
         unidade_id = _unidade_do_gestor(request)
         if unidade_id is None:
             raise PermissionDenied(
@@ -178,6 +183,12 @@ class EquipeUnidadeView(APIView):
             erros["email"] = "Informe o e-mail."
         elif User.objects.filter(email__iexact=email).exists():
             erros["email"] = "Já existe um usuário com este e-mail."
+        elif SolicitacaoDesativacao.objects.filter(
+            tipo=SolicitacaoDesativacao.Tipo.CADASTRO,
+            status=SolicitacaoDesativacao.Status.PENDENTE,
+            dados__email=email,
+        ).exists():
+            erros["email"] = "Já existe uma solicitação pendente para este e-mail."
         if not first:
             erros["first_name"] = "Informe o nome."
         if len(senha) < 8:
@@ -185,18 +196,35 @@ class EquipeUnidadeView(APIView):
         if erros:
             raise ValidationError(erros)
 
-        usuario = User(
-            username=email,
-            email=email,
-            first_name=first,
-            last_name=last,
-            perfil=User.Perfil.ESPECIALIZADO,
+        dados = {
+            "first_name": first,
+            "last_name": last,
+            "email": email,
+            "senha_hash": make_password(senha),
+        }
+
+        # Admin cria direto; gestor abre solicitação para aprovação.
+        if request.user.perfil == User.Perfil.ADMIN:
+            usuario = User(
+                username=email,
+                email=email,
+                first_name=first,
+                last_name=last,
+                perfil=User.Perfil.ESPECIALIZADO,
+                unidade_id=unidade_id,
+                is_active=True,
+            )
+            usuario.password = dados["senha_hash"]
+            usuario.save()
+            return Response(_membro_payload(usuario, {}), status=201)
+
+        s = SolicitacaoDesativacao.objects.create(
+            tipo=SolicitacaoDesativacao.Tipo.CADASTRO,
+            solicitante=request.user,
             unidade_id=unidade_id,
-            is_active=True,
+            dados=dados,
         )
-        usuario.set_password(senha)
-        usuario.save()
-        return Response(_membro_payload(usuario, {}), status=201)
+        return Response(_solicitacao_payload(s), status=201)
 
 
 class EquipeMembroAtivoView(APIView):
@@ -231,10 +259,21 @@ def _solicitacao_payload(s):
     def nome(u):
         return (u.get_full_name() or u.get_username()) if u else None
 
+    if s.tipo == SolicitacaoDesativacao.Tipo.CADASTRO:
+        d = s.dados or {}
+        alvo_nome = (
+            f"{d.get('first_name', '')} {d.get('last_name', '')}".strip()
+            or d.get("email")
+        )
+    else:
+        alvo_nome = nome(s.alvo)
+
     return {
         "id": s.id,
+        "tipo": s.tipo,
         "alvo": s.alvo_id,
-        "alvo_nome": nome(s.alvo),
+        "alvo_nome": alvo_nome,
+        "alvo_email": (s.dados or {}).get("email"),
         "unidade_nome": s.unidade.nome if s.unidade else None,
         "solicitante_nome": nome(s.solicitante),
         "motivo": s.motivo,
@@ -287,7 +326,9 @@ class SolicitacaoDesativacaoView(APIView):
                 {"usuario": "Selecione um profissional ativo da sua unidade."}
             )
         if SolicitacaoDesativacao.objects.filter(
-            alvo=alvo, status=SolicitacaoDesativacao.Status.PENDENTE
+            tipo=SolicitacaoDesativacao.Tipo.DESATIVACAO,
+            alvo=alvo,
+            status=SolicitacaoDesativacao.Status.PENDENTE,
         ).exists():
             raise ValidationError(
                 {
@@ -321,9 +362,24 @@ class SolicitacaoDecidirView(APIView):
             raise ValidationError({"acao": "Use 'aceitar' ou 'recusar'."})
         if acao == "aceitar":
             s.status = SolicitacaoDesativacao.Status.ACEITA
-            if s.alvo:
+            if s.tipo == SolicitacaoDesativacao.Tipo.DESATIVACAO and s.alvo:
                 s.alvo.is_active = False
                 s.alvo.save(update_fields=["is_active"])
+            elif s.tipo == SolicitacaoDesativacao.Tipo.CADASTRO:
+                d = s.dados or {}
+                email = d.get("email")
+                if email and not User.objects.filter(email__iexact=email).exists():
+                    novo = User(
+                        username=email,
+                        email=email,
+                        first_name=d.get("first_name", ""),
+                        last_name=d.get("last_name", ""),
+                        perfil=User.Perfil.ESPECIALIZADO,
+                        unidade_id=s.unidade_id,
+                        is_active=True,
+                    )
+                    novo.password = d.get("senha_hash", "")
+                    novo.save()
         else:
             s.status = SolicitacaoDesativacao.Status.RECUSADA
         s.decidido_por = request.user
@@ -337,16 +393,18 @@ class SolicitacaoDecidirView(APIView):
         if s.solicitante_id:
             from notificacoes.models import Notificacao
 
+            payload = _solicitacao_payload(s)
+            tipo_notif = (
+                Notificacao.Tipo.DECISAO_CADASTRO
+                if s.tipo == SolicitacaoDesativacao.Tipo.CADASTRO
+                else Notificacao.Tipo.DECISAO_DESATIVACAO
+            )
             Notificacao.objects.create(
                 destinatario=s.solicitante,
-                tipo=Notificacao.Tipo.DECISAO_DESATIVACAO,
+                tipo=tipo_notif,
                 payload={
                     "status": s.status,
-                    "alvo_nome": (
-                        (s.alvo.get_full_name() or s.alvo.get_username())
-                        if s.alvo
-                        else "profissional"
-                    ),
+                    "alvo_nome": payload["alvo_nome"] or "profissional",
                     "motivo": s.motivo_decisao,
                 },
             )

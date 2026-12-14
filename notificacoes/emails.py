@@ -36,6 +36,8 @@ def _e_evento_critico(notificacao):
         return notificacao.payload.get("estado") in ESTADOS_CRITICOS
     if notificacao.tipo == Notificacao.Tipo.CONVIDADO:
         return True
+    if notificacao.tipo == Notificacao.Tipo.DECISAO_DESATIVACAO:
+        return True
     return False
 
 
@@ -67,6 +69,14 @@ def montar_mensagem(notificacao):
             "Você foi convidado para participar da discussão de um caso de "
             "matriciamento. Acesse a plataforma para acompanhar."
         )
+    elif notificacao.tipo == Notificacao.Tipo.DECISAO_DESATIVACAO:
+        alvo = payload.get("alvo_nome", "o profissional")
+        aceita = payload.get("status") == "ACEITA"
+        decisao = "aceita" if aceita else "recusada"
+        assunto = f"Solicitação de desativação {decisao}"
+        mensagem = f"Sua solicitação de desativação de {alvo} foi {decisao}."
+        if payload.get("motivo"):
+            mensagem += f" Motivo: {payload['motivo']}."
     else:  # COMENTARIO — não é crítico, mas mantemos a mensagem por completude.
         assunto = f"Novo comentário no caso (prontuário {prontuario})"
         mensagem = "Há um novo comentário na discussão do caso."

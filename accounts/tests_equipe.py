@@ -226,3 +226,48 @@ class SolicitacaoDesativacaoTests(APITestCase):
             "/api/auth/solicitacoes-desativacao/", {"usuario": self.esp.id}
         )
         self.assertEqual(r2.status_code, 400)
+
+
+class NotificacaoDecisaoTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.caps = Unidade.objects.create(nome="CAPS A", tipo=Unidade.Tipo.CAPS)
+        cls.esp = User.objects.create_user(
+            username="en",
+            email="en@t.com",
+            password="x",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gn",
+            email="gn@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+            unidade=cls.caps,
+        )
+        cls.admin = User.objects.create_user(
+            username="an",
+            email="an@t.com",
+            password="x",
+            perfil=User.Perfil.ADMIN,
+            is_staff=True,
+            is_superuser=True,
+        )
+
+    def test_decisao_notifica_gestor(self):
+        from notificacoes.models import Notificacao
+
+        self.client.force_authenticate(self.gestor)
+        sid = self.client.post(
+            "/api/auth/solicitacoes-desativacao/", {"usuario": self.esp.id}
+        ).data["id"]
+        self.client.force_authenticate(self.admin)
+        self.client.post(
+            f"/api/auth/solicitacoes-desativacao/{sid}/decidir/", {"acao": "aceitar"}
+        )
+        n = Notificacao.objects.filter(
+            destinatario=self.gestor, tipo=Notificacao.Tipo.DECISAO_DESATIVACAO
+        ).first()
+        self.assertIsNotNone(n)
+        self.assertEqual(n.payload["status"], "ACEITA")

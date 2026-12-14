@@ -44,6 +44,18 @@ jobs:
       - name: Verificar lint (flake8)
         run: flake8 .
 
+      - name: Verificar migrations pendentes
+        env:
+          SECRET_KEY: ci-secret-key-muito-segura
+          DEBUG: 'True'
+          ALLOWED_HOSTS: localhost,127.0.0.1
+          DB_NAME: petdb
+          DB_USER: petuser
+          DB_PASSWORD: petpass
+          DB_HOST: localhost
+          DB_PORT: '5432'
+        run: python manage.py makemigrations --check --dry-run
+
       - name: Rodar migrations
         env:
           SECRET_KEY: ci-secret-key-muito-segura

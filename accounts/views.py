@@ -332,6 +332,24 @@ class SolicitacaoDecidirView(APIView):
         s.save(
             update_fields=["status", "decidido_por", "decidido_em", "motivo_decisao"]
         )
+
+        # Notifica o gestor que solicitou.
+        if s.solicitante_id:
+            from notificacoes.models import Notificacao
+
+            Notificacao.objects.create(
+                destinatario=s.solicitante,
+                tipo=Notificacao.Tipo.DECISAO_DESATIVACAO,
+                payload={
+                    "status": s.status,
+                    "alvo_nome": (
+                        (s.alvo.get_full_name() or s.alvo.get_username())
+                        if s.alvo
+                        else "profissional"
+                    ),
+                    "motivo": s.motivo_decisao,
+                },
+            )
         return Response(_solicitacao_payload(s))
 
 

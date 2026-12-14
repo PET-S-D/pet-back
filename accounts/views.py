@@ -259,12 +259,14 @@ def _solicitacao_payload(s):
     def nome(u):
         return (u.get_full_name() or u.get_username()) if u else None
 
+    d = s.dados or {}
     if s.tipo == SolicitacaoDesativacao.Tipo.CADASTRO:
-        d = s.dados or {}
         alvo_nome = (
             f"{d.get('first_name', '')} {d.get('last_name', '')}".strip()
             or d.get("email")
         )
+    elif s.tipo == SolicitacaoDesativacao.Tipo.ALOCACAO:
+        alvo_nome = d.get("especialista_nome")
     else:
         alvo_nome = nome(s.alvo)
 
@@ -273,7 +275,8 @@ def _solicitacao_payload(s):
         "tipo": s.tipo,
         "alvo": s.alvo_id,
         "alvo_nome": alvo_nome,
-        "alvo_email": (s.dados or {}).get("email"),
+        "alvo_email": d.get("email"),
+        "caso_prontuario": d.get("caso_prontuario"),
         "unidade_nome": s.unidade.nome if s.unidade else None,
         "solicitante_nome": nome(s.solicitante),
         "motivo": s.motivo,
@@ -380,6 +383,19 @@ class SolicitacaoDecidirView(APIView):
                     )
                     novo.password = d.get("senha_hash", "")
                     novo.save()
+            elif s.tipo == SolicitacaoDesativacao.Tipo.ALOCACAO:
+                from casos.models import Caso
+
+                d = s.dados or {}
+                caso = Caso.objects.filter(id=d.get("caso_id")).first()
+                esp = User.objects.filter(
+                    id=d.get("especialista_id"),
+                    perfil=User.Perfil.ESPECIALIZADO,
+                    is_active=True,
+                ).first()
+                if caso and esp and esp.unidade_id == caso.unidade_destino_id:
+                    caso.responsavel = esp
+                    caso.save(update_fields=["responsavel", "updated_at"])
         else:
             s.status = SolicitacaoDesativacao.Status.RECUSADA
         s.decidido_por = request.user
@@ -394,11 +410,10 @@ class SolicitacaoDecidirView(APIView):
             from notificacoes.models import Notificacao
 
             payload = _solicitacao_payload(s)
-            tipo_notif = (
-                Notificacao.Tipo.DECISAO_CADASTRO
-                if s.tipo == SolicitacaoDesativacao.Tipo.CADASTRO
-                else Notificacao.Tipo.DECISAO_DESATIVACAO
-            )
+            tipo_notif = {
+                SolicitacaoDesativacao.Tipo.CADASTRO: Notificacao.Tipo.DECISAO_CADASTRO,
+                SolicitacaoDesativacao.Tipo.ALOCACAO: Notificacao.Tipo.DECISAO_ALOCACAO,
+            }.get(s.tipo, Notificacao.Tipo.DECISAO_DESATIVACAO)
             Notificacao.objects.create(
                 destinatario=s.solicitante,
                 tipo=tipo_notif,

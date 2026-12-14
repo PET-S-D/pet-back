@@ -39,6 +39,7 @@ def _e_evento_critico(notificacao):
     if notificacao.tipo in (
         Notificacao.Tipo.DECISAO_DESATIVACAO,
         Notificacao.Tipo.DECISAO_CADASTRO,
+        Notificacao.Tipo.DECISAO_ALOCACAO,
     ):
         return True
     return False
@@ -86,6 +87,14 @@ def montar_mensagem(notificacao):
         decisao = "aprovado" if aceita else "recusado"
         assunto = f"Cadastro {decisao}"
         mensagem = f"O cadastro de {alvo} foi {decisao}."
+        if payload.get("motivo"):
+            mensagem += f" Motivo: {payload['motivo']}."
+    elif notificacao.tipo == Notificacao.Tipo.DECISAO_ALOCACAO:
+        alvo = payload.get("alvo_nome", "o profissional")
+        aceita = payload.get("status") == "ACEITA"
+        decisao = "aprovada" if aceita else "recusada"
+        assunto = f"Alocação {decisao}"
+        mensagem = f"Sua solicitação de alocação de {alvo} foi {decisao}."
         if payload.get("motivo"):
             mensagem += f" Motivo: {payload['motivo']}."
     else:  # COMENTARIO — não é crítico, mas mantemos a mensagem por completude.

@@ -321,6 +321,7 @@ class SolicitacaoDesativacao(models.Model):
     class Tipo(models.TextChoices):
         DESATIVACAO = "DESATIVACAO", "Desativação"
         CADASTRO = "CADASTRO", "Cadastro de especialista"
+        ALOCACAO = "ALOCACAO", "Alocação de médico"
 
     tipo = models.CharField(
         max_length=12,

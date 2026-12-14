@@ -108,6 +108,34 @@ def resumo(params):
         "tempo_medio_encerramento_horas": _tempo_medio_encerramento_horas(
             encerrados_qs
         ),
+        "resolutividade": resolutividade(encerrados_qs),
+    }
+
+
+def resolutividade(encerrados_qs):
+    """Indicador de resolutividade do matriciamento.
+
+    Entre os casos encerrados, quantos foram resolvidos na própria APS versus
+    encaminhados para a especializada. `taxa_aps` é o indicador-chave: quanto
+    maior, mais o apoio matricial evitou encaminhamentos.
+    """
+    por_desfecho = {
+        r["desfecho"]: r["total"]
+        for r in encerrados_qs.values("desfecho").annotate(total=Count("id"))
+    }
+    resolvidos = por_desfecho.get(Caso.Desfecho.RESOLVIDO_APS, 0)
+    encaminhados = por_desfecho.get(Caso.Desfecho.ENCAMINHADO, 0)
+    outro = por_desfecho.get(Caso.Desfecho.OUTRO, 0)
+    sem_registro = por_desfecho.get("", 0)
+    # Base da taxa: só casos com desfecho clínico definido (APS vs encaminhado).
+    base = resolvidos + encaminhados
+    taxa_aps = round(100 * resolvidos / base, 1) if base else None
+    return {
+        "resolvido_aps": resolvidos,
+        "encaminhado": encaminhados,
+        "outro": outro,
+        "sem_registro": sem_registro,
+        "taxa_aps": taxa_aps,
     }
 
 

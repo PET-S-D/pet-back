@@ -28,6 +28,18 @@ class Caso(models.Model):
         ENCERRADO = "ENCERRADO", "Encerrado"
         RECUSADO = "RECUSADO", "Recusado"
 
+    class Desfecho(models.TextChoices):
+        """Resultado do matriciamento, registrado no encerramento.
+
+        É o insumo do indicador de resolutividade: % de casos resolvidos na
+        própria APS (apoio matricial suficiente) versus encaminhados para a
+        atenção especializada.
+        """
+
+        RESOLVIDO_APS = "RESOLVIDO_APS", "Resolvido na APS"
+        ENCAMINHADO = "ENCAMINHADO", "Encaminhado para a especializada"
+        OUTRO = "OUTRO", "Outro"
+
     # Identificador do caso = CPF do paciente (armazenado só com dígitos).
     # Mantém o nome interno `prontuario` por compatibilidade histórica.
     prontuario = models.CharField(
@@ -87,6 +99,34 @@ class Caso(models.Model):
         blank=True,
         verbose_name="Parecer final",
         help_text="Laudo/parecer do especialista, obrigatório no encerramento (S8-01).",
+    )
+
+    # Desfecho do caso (resolutividade). Preenchido no encerramento.
+    desfecho = models.CharField(
+        max_length=15,
+        choices=Desfecho.choices,
+        blank=True,
+        default="",
+        verbose_name="Desfecho",
+        help_text="Resultado do matriciamento, base do indicador de resolutividade.",
+    )
+
+    # Devolutiva estruturada da especializada para a APS (fecha o ciclo do
+    # matriciamento). Preenchida no encerramento, junto do parecer.
+    conduta = models.TextField(
+        blank=True,
+        verbose_name="Conduta proposta à APS",
+        help_text="Orientação de conduta para a equipe da APS conduzir o caso.",
+    )
+    plano_acompanhamento = models.TextField(
+        blank=True,
+        verbose_name="Plano de acompanhamento",
+        help_text="Como e quando a APS deve acompanhar o paciente.",
+    )
+    sinais_alerta = models.TextField(
+        blank=True,
+        verbose_name="Sinais de alerta",
+        help_text="Sinais que indicam necessidade de reavaliação/reencaminhamento.",
     )
 
     # Especialista do destino que assumiu a condução do caso (quando a unidade
@@ -153,6 +193,9 @@ class Caso(models.Model):
         self.prontuario = f"ANON-{self.pk}"
         self.descricao = "[removido por política de retenção]"
         self.parecer_final = ""
+        self.conduta = ""
+        self.plano_acompanhamento = ""
+        self.sinais_alerta = ""
         self.anonimizado = True
         self.anonimizado_em = timezone.now()
         if salvar:
@@ -163,6 +206,9 @@ class Caso(models.Model):
                     "prontuario",
                     "descricao",
                     "parecer_final",
+                    "conduta",
+                    "plano_acompanhamento",
+                    "sinais_alerta",
                     "anonimizado",
                     "anonimizado_em",
                     "updated_at",

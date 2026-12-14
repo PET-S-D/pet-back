@@ -55,6 +55,9 @@ class CasoSerializer(serializers.ModelSerializer):
         source="responsavel.get_full_name", read_only=True, default=None
     )
     estado_display = serializers.CharField(source="get_estado_display", read_only=True)
+    desfecho_display = serializers.CharField(
+        source="get_desfecho_display", read_only=True, default=None
+    )
     especialidade_nome = serializers.CharField(
         source="especialidade.nome", read_only=True, default=None
     )
@@ -83,6 +86,11 @@ class CasoSerializer(serializers.ModelSerializer):
             "estado",
             "estado_display",
             "parecer_final",
+            "desfecho",
+            "desfecho_display",
+            "conduta",
+            "plano_acompanhamento",
+            "sinais_alerta",
             "prioridade",
             "escore",
             "sla",
@@ -96,6 +104,10 @@ class CasoSerializer(serializers.ModelSerializer):
             "responsavel",
             "estado",
             "parecer_final",
+            "desfecho",
+            "conduta",
+            "plano_acompanhamento",
+            "sinais_alerta",
             "created_at",
             "updated_at",
         ]
@@ -154,6 +166,15 @@ class TransicaoSerializer(serializers.Serializer):
     motivo = serializers.CharField(required=False, allow_blank=True, default="")
     # Parecer/laudo — obrigatório ao encerrar (S8-01).
     parecer = serializers.CharField(required=False, allow_blank=True, default="")
+    # Desfecho + devolutiva estruturada — obrigatórios/registrados ao encerrar.
+    desfecho = serializers.ChoiceField(
+        choices=Caso.Desfecho.choices, required=False, allow_blank=True, default=""
+    )
+    conduta = serializers.CharField(required=False, allow_blank=True, default="")
+    plano_acompanhamento = serializers.CharField(
+        required=False, allow_blank=True, default=""
+    )
+    sinais_alerta = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class ComentarioSerializer(serializers.ModelSerializer):

@@ -308,8 +308,9 @@ class Disponibilidade(models.Model):
 
 class SolicitacaoDesativacao(models.Model):
     """
-    Pedido de um gestor de unidade para desativar um profissional. Precisa ser
-    aceito por um administrador do sistema para que a desativação ocorra.
+    Solicitação de um gestor de unidade que precisa da aprovação de um
+    administrador: desativar um profissional (DESATIVACAO) ou cadastrar um novo
+    especialista (CADASTRO, dados do novo em `dados`).
     """
 
     class Status(models.TextChoices):
@@ -317,9 +318,27 @@ class SolicitacaoDesativacao(models.Model):
         ACEITA = "ACEITA", "Aceita"
         RECUSADA = "RECUSADA", "Recusada"
 
+    class Tipo(models.TextChoices):
+        DESATIVACAO = "DESATIVACAO", "Desativação"
+        CADASTRO = "CADASTRO", "Cadastro de especialista"
+
+    tipo = models.CharField(
+        max_length=12,
+        choices=Tipo.choices,
+        default=Tipo.DESATIVACAO,
+        verbose_name="Tipo",
+    )
+    dados = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name="Dados",
+        help_text="Dados do novo especialista (quando tipo=CADASTRO).",
+    )
     alvo = models.ForeignKey(
         "accounts.User",
         on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name="solicitacoes_desativacao",
         verbose_name="Profissional",
     )

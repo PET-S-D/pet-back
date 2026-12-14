@@ -97,7 +97,10 @@ class EquipeCadastroTests(APITestCase):
             unidade=cls.caps,
         )
 
-    def test_gestor_cadastra_especialista_na_unidade(self):
+    def test_gestor_cadastro_vira_solicitacao(self):
+        # Gestor não cria direto: abre solicitação de cadastro (pendente).
+        from accounts.models import SolicitacaoDesativacao
+
         self.client.force_authenticate(self.gestor)
         resp = self.client.post(
             "/api/auth/equipe/",
@@ -109,7 +112,35 @@ class EquipeCadastroTests(APITestCase):
             },
         )
         self.assertEqual(resp.status_code, 201, resp.data)
-        novo = User.objects.get(email="nova@t.com")
+        self.assertEqual(resp.data["status"], "PENDENTE")
+        self.assertEqual(resp.data["tipo"], "CADASTRO")
+        self.assertFalse(User.objects.filter(email="nova@t.com").exists())
+        self.assertTrue(
+            SolicitacaoDesativacao.objects.filter(
+                tipo="CADASTRO", status="PENDENTE"
+            ).exists()
+        )
+
+    def test_admin_aprova_cadastro_cria_usuario(self):
+        admin = User.objects.create_user(
+            username="adc",
+            email="adc@t.com",
+            password="x",
+            perfil=User.Perfil.ADMIN,
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.client.force_authenticate(self.gestor)
+        sid = self.client.post(
+            "/api/auth/equipe/",
+            {"first_name": "Ana", "email": "ana2@t.com", "senha": "senhaforte1"},
+        ).data["id"]
+        self.client.force_authenticate(admin)
+        dec = self.client.post(
+            f"/api/auth/solicitacoes-desativacao/{sid}/decidir/", {"acao": "aceitar"}
+        )
+        self.assertEqual(dec.status_code, 200, dec.data)
+        novo = User.objects.get(email="ana2@t.com")
         self.assertEqual(novo.perfil, User.Perfil.ESPECIALIZADO)
         self.assertEqual(novo.unidade_id, self.caps.id)
         self.assertTrue(novo.check_password("senhaforte1"))

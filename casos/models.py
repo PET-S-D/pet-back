@@ -2,6 +2,8 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
+from .fields import EncryptedTextField
+
 
 class Caso(models.Model):
     """
@@ -48,7 +50,7 @@ class Caso(models.Model):
         help_text="CPF do paciente (identificador do caso).",
     )
 
-    descricao = models.TextField(
+    descricao = EncryptedTextField(
         verbose_name="Descrição",
         help_text="Descrição clínica do caso para discussão com o especialista.",
     )
@@ -95,7 +97,7 @@ class Caso(models.Model):
         help_text="Área de atuação requerida — usada no match de encaminhamento.",
     )
 
-    parecer_final = models.TextField(
+    parecer_final = EncryptedTextField(
         blank=True,
         verbose_name="Parecer final",
         help_text="Laudo/parecer do especialista, obrigatório no encerramento (S8-01).",
@@ -113,17 +115,17 @@ class Caso(models.Model):
 
     # Devolutiva estruturada da especializada para a APS (fecha o ciclo do
     # matriciamento). Preenchida no encerramento, junto do parecer.
-    conduta = models.TextField(
+    conduta = EncryptedTextField(
         blank=True,
         verbose_name="Conduta proposta à APS",
         help_text="Orientação de conduta para a equipe da APS conduzir o caso.",
     )
-    plano_acompanhamento = models.TextField(
+    plano_acompanhamento = EncryptedTextField(
         blank=True,
         verbose_name="Plano de acompanhamento",
         help_text="Como e quando a APS deve acompanhar o paciente.",
     )
-    sinais_alerta = models.TextField(
+    sinais_alerta = EncryptedTextField(
         blank=True,
         verbose_name="Sinais de alerta",
         help_text="Sinais que indicam necessidade de reavaliação/reencaminhamento.",

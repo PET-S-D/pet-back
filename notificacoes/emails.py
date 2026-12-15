@@ -51,11 +51,12 @@ def montar_mensagem(notificacao):
     tipo/payload, no mesmo espírito das mensagens exibidas no app.
     """
     payload = notificacao.payload or {}
-    prontuario = payload.get("prontuario", "")
     autor = payload.get("autor", "")
 
+    # LGPD: o e-mail é canal externo — não inclui CPF/prontuário do paciente,
+    # nem no assunto nem no corpo. Os detalhes do caso ficam na plataforma.
     if notificacao.tipo == Notificacao.Tipo.CASO_CRIADO:
-        assunto = f"Novo caso de matriciamento (prontuário {prontuario})"
+        assunto = "Novo caso de matriciamento"
         mensagem = (
             "Um novo caso de matriciamento foi aberto para a sua unidade e "
             "aguarda análise."
@@ -63,12 +64,12 @@ def montar_mensagem(notificacao):
     elif notificacao.tipo == Notificacao.Tipo.TRANSICAO:
         estado = payload.get("estado", "")
         estado_rotulo = ESTADO_ROTULOS.get(estado, estado)
-        assunto = f"Caso atualizado: {estado_rotulo} (prontuário {prontuario})"
+        assunto = f"Caso atualizado: {estado_rotulo}"
         mensagem = f'O caso mudou de estado para "{estado_rotulo}".'
         if autor:
             mensagem += f" Ação realizada por {autor}."
     elif notificacao.tipo == Notificacao.Tipo.CONVIDADO:
-        assunto = f"Você foi adicionado a uma discussão (prontuário {prontuario})"
+        assunto = "Você foi adicionado a uma discussão"
         mensagem = (
             "Você foi convidado para participar da discussão de um caso de "
             "matriciamento. Acesse a plataforma para acompanhar."
@@ -98,7 +99,7 @@ def montar_mensagem(notificacao):
         if payload.get("motivo"):
             mensagem += f" Motivo: {payload['motivo']}."
     else:  # COMENTARIO — não é crítico, mas mantemos a mensagem por completude.
-        assunto = f"Novo comentário no caso (prontuário {prontuario})"
+        assunto = "Novo comentário no caso"
         mensagem = "Há um novo comentário na discussão do caso."
         if autor:
             mensagem = f"{autor} comentou na discussão do caso."
@@ -121,19 +122,17 @@ def enviar_email_evento(notificacao):
         return False
 
     assunto, mensagem = montar_mensagem(notificacao)
-    prontuario = (notificacao.payload or {}).get("prontuario", "")
 
     contexto = {
         "nome": destinatario.get_full_name() or destinatario.email,
         "mensagem": mensagem,
-        "prontuario": prontuario,
     }
 
     html = render_to_string("notificacoes/email_evento.html", contexto)
     texto = (
         f"Olá, {contexto['nome']}.\n\n"
         f"{mensagem}\n\n"
-        f"Consulte o prontuário {prontuario} na plataforma Matrici@mente.\n"
+        "Acesse a plataforma Matrici@mente para ver os detalhes do caso.\n"
     )
 
     email = EmailMultiAlternatives(

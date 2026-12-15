@@ -42,11 +42,13 @@ def _enviar_lembrete(reuniao, horas):
     ]
     if destinatarios_email:
         antecedencia = "24 horas" if horas == 24 else "1 hora"
+        # LGPD: não incluir CPF/prontuário do paciente no e-mail (canal externo).
+        # Os detalhes do caso ficam na plataforma, acessíveis só a quem tem perfil.
         send_mail(
             subject=f"Lembrete: reunião de matriciamento em {antecedencia}",
             message=(
-                f"Você tem uma reunião do caso {reuniao.caso.prontuario} "
-                f"marcada para {quando}."
+                f"Você tem uma reunião de matriciamento marcada para {quando}."
+                " Acesse a plataforma para ver os detalhes do caso."
                 + (f"\nLink: {reuniao.link}" if reuniao.link else "")
             ),
             from_email=settings.DEFAULT_FROM_EMAIL,

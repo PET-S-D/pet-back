@@ -54,6 +54,48 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
             raise PermissionDenied("Você não participa deste caso.")
         return caso
 
+    @action(detail=True, methods=["get"], url_path="ics")
+    def ics(self, request, pk=None):
+        """Exporta a reunião como arquivo .ics (adicionar à agenda pessoal)."""
+        from datetime import timedelta
+
+        from django.http import HttpResponse
+
+        reuniao = self.get_object()  # queryset já restringe aos participantes
+        inicio = reuniao.data_hora
+        fim = inicio + timedelta(minutes=reuniao.duracao_minutos or 30)
+        fmt = "%Y%m%dT%H%M%SZ"
+        local = reuniao.endereco or reuniao.link or ""
+
+        def _esc(texto):
+            return (
+                str(texto or "")
+                .replace("\\", "\\\\")
+                .replace(";", "\\;")
+                .replace(",", "\\,")
+                .replace("\n", "\\n")
+            )
+
+        linhas = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//Matricimente//Reuniao//PT-BR",
+            "BEGIN:VEVENT",
+            f"UID:reuniao-{reuniao.id}@matriciamente",
+            f"DTSTART:{inicio.strftime(fmt)}",
+            f"DTEND:{fim.strftime(fmt)}",
+            f"SUMMARY:{_esc('Matriciamento — caso ' + reuniao.caso.prontuario)}",
+            f"LOCATION:{_esc(local)}",
+            f"DESCRIPTION:{_esc(reuniao.pauta)}",
+            "END:VEVENT",
+            "END:VCALENDAR",
+        ]
+        resp = HttpResponse(
+            "\r\n".join(linhas), content_type="text/calendar; charset=utf-8"
+        )
+        resp["Content-Disposition"] = f'attachment; filename="reuniao-{reuniao.id}.ics"'
+        return resp
+
     @action(detail=False, methods=["get"], url_path="sugestoes")
     def sugestoes(self, request):
         """

@@ -57,14 +57,18 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"], url_path="ics")
     def ics(self, request, pk=None):
         """Exporta a reunião como arquivo .ics (adicionar à agenda pessoal)."""
-        from datetime import timedelta
+        from datetime import timedelta, timezone as _tz
 
         from django.http import HttpResponse
+        from django.utils import timezone as _dj_tz
 
         reuniao = self.get_object()  # queryset já restringe aos participantes
-        inicio = reuniao.data_hora
-        fim = inicio + timedelta(minutes=reuniao.duracao_minutos or 30)
         fmt = "%Y%m%dT%H%M%SZ"
+        # Converte para UTC antes de formatar com sufixo "Z" (senão o horário
+        # cairia no fuso errado no calendário do usuário).
+        inicio = reuniao.data_hora.astimezone(_tz.utc)
+        fim = inicio + timedelta(minutes=reuniao.duracao_minutos or 30)
+        agora = _dj_tz.now().astimezone(_tz.utc)
         local = reuniao.endereco or reuniao.link or ""
 
         def _esc(texto):
@@ -82,6 +86,7 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
             "PRODID:-//Matricimente//Reuniao//PT-BR",
             "BEGIN:VEVENT",
             f"UID:reuniao-{reuniao.id}@matriciamente",
+            f"DTSTAMP:{agora.strftime(fmt)}",
             f"DTSTART:{inicio.strftime(fmt)}",
             f"DTEND:{fim.strftime(fmt)}",
             # Sem CPF/prontuário: o .ics vai para calendário externo (LGPD —

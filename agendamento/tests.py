@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -98,6 +98,12 @@ class ReuniaoAPITests(APITestCase):
         self.assertIn("BEGIN:VEVENT", corpo)
         self.assertIn(f"UID:reuniao-{r.id}@matriciamente", corpo)
         self.assertIn("Discutir conduta", corpo)
+        self.assertIn("DTSTAMP:", corpo)  # obrigatório (RFC 5545)
+        # DTSTART em UTC correto (data_hora convertida, sufixo Z).
+        esperado = r.data_hora.astimezone(dt_timezone.utc).strftime(
+            "%Y%m%dT%H%M%SZ"
+        )
+        self.assertIn(f"DTSTART:{esperado}", corpo)
         # LGPD: o prontuário/CPF não deve ir para o calendário externo.
         self.assertNotIn(self.caso.prontuario, corpo)
 

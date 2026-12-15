@@ -59,6 +59,30 @@ class AnonimizacaoTests(APITestCase):
         # metadados preservados
         self.assertEqual(caso.unidade_destino, self.caps)
 
+    def test_anonimizar_remove_devolutiva(self):
+        caso = self._caso("P9")
+        caso.desfecho = Caso.Desfecho.RESOLVIDO_APS
+        caso.conduta = "ajuste de medicação sensível"
+        caso.plano_acompanhamento = "retorno em 30 dias sensível"
+        caso.sinais_alerta = "ideação sensível"
+        caso.save(
+            update_fields=[
+                "desfecho",
+                "conduta",
+                "plano_acompanhamento",
+                "sinais_alerta",
+            ]
+        )
+        caso.anonimizar()
+        caso.refresh_from_db()
+        # Texto clínico livre é removido...
+        self.assertEqual(caso.conduta, "")
+        self.assertEqual(caso.plano_acompanhamento, "")
+        self.assertEqual(caso.sinais_alerta, "")
+        # ...mas o desfecho (categoria agregada, não identificável) é preservado
+        # para os indicadores de resolutividade históricos.
+        self.assertEqual(caso.desfecho, Caso.Desfecho.RESOLVIDO_APS)
+
     def test_anonimizar_e_idempotente(self):
         caso = self._caso("P1")
         caso.anonimizar()

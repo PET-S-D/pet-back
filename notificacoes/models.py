@@ -16,6 +16,7 @@ class Notificacao(models.Model):
         TRANSICAO = "TRANSICAO", "Mudança de estado"
         COMENTARIO = "COMENTARIO", "Novo comentário"
         LEMBRETE_REUNIAO = "LEMBRETE_REUNIAO", "Lembrete de reunião"
+        REUNIAO_AGENDADA = "REUNIAO_AGENDADA", "Reunião agendada"
         FEEDBACK = "FEEDBACK", "Solicitação de avaliação"
         CONVIDADO = "CONVIDADO", "Adicionado à discussão"
         DECISAO_DESATIVACAO = "DECISAO_DESATIVACAO", "Decisão de desativação"

@@ -93,6 +93,15 @@ class ReuniaoAPITests(APITestCase):
         self.assertIn(self.esp.id, destinatarios)
         self.assertNotIn(self.aps.id, destinatarios)
 
+    def test_nao_agenda_no_passado(self):
+        self.client.force_authenticate(self.aps)
+        ontem = (timezone.now() - timedelta(days=1)).isoformat()
+        resp = self.client.post(
+            self.URL, self._payload(data_hora=ontem), format="json"
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("data_hora", resp.data)
+
     def test_cancelar_notifica_participantes(self):
         from notificacoes.models import Notificacao
 

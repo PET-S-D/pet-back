@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import Reuniao
@@ -82,6 +83,12 @@ class ReuniaoSerializer(serializers.ModelSerializer):
             )
 
         data_hora = attrs.get("data_hora") or getattr(self.instance, "data_hora", None)
+        # Na criação, não permite agendar no passado (dado inconsistente e o
+        # lembrete — que só olha o futuro — nunca dispararia).
+        if self.instance is None and data_hora and data_hora < timezone.now():
+            raise serializers.ValidationError(
+                {"data_hora": "Não é possível agendar uma reunião no passado."}
+            )
         duracao = attrs.get("duracao_minutos") or getattr(
             self.instance, "duracao_minutos", 30
         )

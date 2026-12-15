@@ -197,7 +197,26 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
         google_sync.sincronizar_atualizacao(reuniao, self.request.user)
 
     def perform_destroy(self, instance):
+        from notificacoes.models import Notificacao
+
         event_id = instance.google_event_id
         usuario = self.request.user
+        # Captura antes de apagar: notifica os participantes (menos quem cancelou).
+        payload = {
+            "reuniao_id": instance.id,
+            "caso_id": instance.caso_id,
+            "data_hora": instance.data_hora.isoformat(),
+        }
+        destinatarios = [u for u in instance.participantes.all() if u != usuario]
         instance.delete()
+        Notificacao.objects.bulk_create(
+            [
+                Notificacao(
+                    destinatario=u,
+                    tipo=Notificacao.Tipo.REUNIAO_CANCELADA,
+                    payload=payload,
+                )
+                for u in destinatarios
+            ]
+        )
         google_sync.sincronizar_cancelamento(event_id, usuario)

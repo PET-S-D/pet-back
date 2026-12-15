@@ -81,6 +81,33 @@ class ReuniaoAPITests(APITestCase):
         resp = self.client.post(self.URL, self._payload(), format="json")
         self.assertEqual(resp.status_code, 403)
 
+    def test_export_ics(self):
+        r = Reuniao.objects.create(
+            caso=self.caso,
+            data_hora=self._amanha(),
+            duracao_minutos=45,
+            pauta="Discutir conduta",
+            criado_por=self.aps,
+        )
+        r.participantes.set([self.aps, self.esp])
+        self.client.force_authenticate(self.aps)
+        resp = self.client.get(f"{self.URL}{r.id}/ics/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("text/calendar", resp["Content-Type"])
+        corpo = resp.content.decode("utf-8")
+        self.assertIn("BEGIN:VEVENT", corpo)
+        self.assertIn(f"UID:reuniao-{r.id}@matriciamente", corpo)
+        self.assertIn("Discutir conduta", corpo)
+
+    def test_ics_so_participante(self):
+        r = Reuniao.objects.create(
+            caso=self.caso, data_hora=self._amanha(), criado_por=self.aps
+        )
+        r.participantes.set([self.aps])
+        self.client.force_authenticate(self.esp_outra)
+        resp = self.client.get(f"{self.URL}{r.id}/ics/")
+        self.assertEqual(resp.status_code, 404)
+
     def test_anonimo_401(self):
         resp = self.client.post(self.URL, self._payload(), format="json")
         self.assertEqual(resp.status_code, 401)

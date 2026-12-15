@@ -42,6 +42,15 @@ class Caso(models.Model):
         ENCAMINHADO = "ENCAMINHADO", "Encaminhado para a especializada"
         OUTRO = "OUTRO", "Outro"
 
+    # Estados "ativos" (em andamento): tudo que não é encerrado/recusado.
+    # Fonte única usada por listagem, pendências, relatórios e heatmap.
+    ESTADOS_ATIVOS = (
+        Estado.ABERTO,
+        Estado.EM_DISCUSSAO,
+        Estado.AGUARDANDO_REUNIAO,
+        Estado.AGUARDANDO_COMPLEMENTO,
+    )
+
     # Identificador do caso = CPF do paciente (armazenado só com dígitos).
     # Mantém o nome interno `prontuario` por compatibilidade histórica.
     prontuario = models.CharField(

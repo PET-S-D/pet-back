@@ -23,12 +23,8 @@ from casos.models import Caso, CasoHistorico
 
 User = get_user_model()
 
-ESTADOS_ABERTOS = [
-    Caso.Estado.ABERTO,
-    Caso.Estado.EM_DISCUSSAO,
-    Caso.Estado.AGUARDANDO_REUNIAO,
-    Caso.Estado.AGUARDANDO_COMPLEMENTO,
-]
+# Fonte única no modelo (Caso.ESTADOS_ATIVOS); alias local por legibilidade.
+ESTADOS_ABERTOS = list(Caso.ESTADOS_ATIVOS)
 
 
 def _casos_filtrados(params):

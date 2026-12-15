@@ -37,8 +37,8 @@ real, agendamento, relatórios gerenciais e territórios/áreas de cobertura.
   acompanhamento, sinais de alerta) + **desfecho** do caso
 - **Chat em tempo real** por caso (WebSocket via Channels)
 - **Agendamento** de reuniões com disponibilidade semanal, sugestão de horário
-  e lembretes (Celery, 24h e 1h antes); **exportação `.ics`** (`/api/reunioes/{id}/ics/`)
-  para adicionar à agenda pessoal
+  e lembretes (Celery, 24h e 1h antes); **notificações in-app** ao agendar/
+  cancelar; **exportação `.ics`** (`/api/reunioes/{id}/ics/`) para a agenda pessoal
 - **Priorização** (escore de risco + SLA) e painel de pendências
 - **Anexos** por caso e **resumo automático** (determinístico)
 - **Unidades, territórios e áreas de cobertura** (mapas por USF)

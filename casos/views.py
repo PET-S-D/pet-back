@@ -91,6 +91,18 @@ class CasoViewSet(
         if estado:
             qs = qs.filter(estado=estado)
 
+        # `ativos`: só casos em andamento (não encerrados/recusados). Usado pelo
+        # painel do gestor para ver os casos ativos da unidade no momento.
+        if params.get("ativos") in ("1", "true", "True"):
+            qs = qs.filter(
+                estado__in=[
+                    Caso.Estado.ABERTO,
+                    Caso.Estado.EM_DISCUSSAO,
+                    Caso.Estado.AGUARDANDO_REUNIAO,
+                    Caso.Estado.AGUARDANDO_COMPLEMENTO,
+                ]
+            )
+
         unidade = params.get("unidade")
         if unidade:
             qs = qs.filter(Q(unidade_origem=unidade) | Q(unidade_destino=unidade))

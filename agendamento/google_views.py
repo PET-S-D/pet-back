@@ -9,7 +9,8 @@ Endpoints do fluxo OAuth do Google Calendar (S7-01).
 
 from django.conf import settings
 from django.utils import timezone
-from rest_framework import status
+from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiResponse
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -31,6 +32,9 @@ class GoogleStatusView(APIView):
         )
 
 
+@extend_schema(
+    responses=inline_serializer("GoogleAuthUrl", {"url": serializers.CharField()})
+)
 class GoogleAuthUrlView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -43,6 +47,10 @@ class GoogleAuthUrlView(APIView):
         return Response({"url": google_calendar.gerar_url_autorizacao()})
 
 
+@extend_schema(
+    request=inline_serializer("GoogleCallback", {"code": serializers.CharField()}),
+    responses=OpenApiResponse(description="Conecta a conta Google do usuário."),
+)
 class GoogleCallbackView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -94,6 +102,12 @@ class GoogleCallbackView(APIView):
         return Response({"conectado": True})
 
 
+@extend_schema(
+    request=None,
+    responses=inline_serializer(
+        "GoogleDisconnect", {"conectado": serializers.BooleanField()}
+    ),
+)
 class GoogleDisconnectView(APIView):
     permission_classes = [IsAuthenticated]
 

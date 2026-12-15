@@ -1,5 +1,9 @@
 from django.http import HttpResponse
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import (
+    extend_schema,
+    inline_serializer,
+    OpenApiResponse,
+)
 from rest_framework import serializers, viewsets, filters
 from rest_framework.decorators import action
 from rest_framework.throttling import ScopedRateThrottle
@@ -208,6 +212,12 @@ def _membro_payload(u, carga):
     }
 
 
+@extend_schema(
+    responses=OpenApiResponse(
+        description="Lista de profissionais da unidade (GET) ou solicitação/"
+        "usuário criado (POST)."
+    )
+)
 class EquipeUnidadeView(APIView):
     """
     Profissionais (especialistas) da unidade, com a carga de casos ativos que
@@ -304,6 +314,12 @@ class EquipeUnidadeView(APIView):
         return Response(_solicitacao_payload(s), status=201)
 
 
+@extend_schema(
+    request=inline_serializer(
+        "EquipeMembroAtivo", {"is_active": serializers.BooleanField()}
+    ),
+    responses=OpenApiResponse(description="Status atualizado do profissional."),
+)
 class EquipeMembroAtivoView(APIView):
     """Ativa/desativa um profissional da unidade (gestor da unidade ou admin)."""
 
@@ -364,6 +380,16 @@ def _solicitacao_payload(s):
     }
 
 
+@extend_schema(
+    request=inline_serializer(
+        "SolicitacaoDesativacao",
+        {
+            "alvo": serializers.IntegerField(),
+            "motivo": serializers.CharField(required=False),
+        },
+    ),
+    responses=OpenApiResponse(description="Solicitações (GET) ou a criada (POST)."),
+)
 class SolicitacaoDesativacaoView(APIView):
     """
     Pedidos de desativação de profissional.
@@ -424,6 +450,16 @@ class SolicitacaoDesativacaoView(APIView):
         return Response(_solicitacao_payload(s), status=201)
 
 
+@extend_schema(
+    request=inline_serializer(
+        "SolicitacaoDecidir",
+        {
+            "acao": serializers.ChoiceField(choices=["aceitar", "recusar"]),
+            "motivo": serializers.CharField(required=False),
+        },
+    ),
+    responses=OpenApiResponse(description="Solicitação decidida."),
+)
 class SolicitacaoDecidirView(APIView):
     """Admin aceita ou recusa uma solicitação de desativação."""
 

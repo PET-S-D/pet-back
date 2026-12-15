@@ -267,6 +267,25 @@ class CasoListTests(APITestCase):
         resp = self.client.get(self.URL, {"estado": Caso.Estado.EM_DISCUSSAO})
         self.assertEqual(self._ids(resp), {self.caso2.id})
 
+    def test_filtro_ativos_exclui_finalizados(self):
+        Caso.objects.filter(pk=self.caso3.id).update(estado=Caso.Estado.ENCERRADO)
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL, {"ativos": "true"})
+        self.assertEqual(self._ids(resp), {self.caso1.id, self.caso2.id})
+
+    def test_gestor_unidade_ve_ativos_so_da_sua_unidade(self):
+        gestor_caps = User.objects.create_user(
+            username="gcaps",
+            email="gcaps@test.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+            unidade=self.caps,
+        )
+        self.client.force_authenticate(gestor_caps)
+        resp = self.client.get(self.URL, {"ativos": "true"})
+        # caso3 é de outra unidade (ambul); fica fora do escopo do gestor.
+        self.assertEqual(self._ids(resp), {self.caso1.id, self.caso2.id})
+
     def test_filtro_por_unidade(self):
         self.client.force_authenticate(self.gestor)
         resp = self.client.get(self.URL, {"unidade": self.ambul.id})

@@ -60,6 +60,8 @@ real, agendamento, relatórios gerenciais e territórios/áreas de cobertura.
   retenção (Celery beat diário)
 - **Auditoria de acessos por paciente** (direito do titular de saber quem
   acessou seus dados) e trilha de acesso por caso
+- **Minimização em canais externos**: e-mails de notificação/lembrete e o
+  arquivo `.ics` não expõem CPF/prontuário — detalhes só na plataforma
 - **Rate limiting** dedicado no login (anti força-bruta)
 
 ## 🛠️ Stack

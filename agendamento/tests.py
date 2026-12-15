@@ -98,6 +98,8 @@ class ReuniaoAPITests(APITestCase):
         self.assertIn("BEGIN:VEVENT", corpo)
         self.assertIn(f"UID:reuniao-{r.id}@matriciamente", corpo)
         self.assertIn("Discutir conduta", corpo)
+        # LGPD: o prontuário/CPF não deve ir para o calendário externo.
+        self.assertNotIn(self.caso.prontuario, corpo)
 
     def test_ics_so_participante(self):
         r = Reuniao.objects.create(

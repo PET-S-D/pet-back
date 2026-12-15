@@ -177,7 +177,9 @@ class ExportTests(APITestCase):
         resp = self.client.get(self.URL)
         self.assertEqual(resp.status_code, 200)
         self.assertIn("text/csv", resp["Content-Type"])
-        conteudo = b"".join(resp.streaming_content).decode("utf-8")
+        bruto = b"".join(resp.streaming_content)
+        self.assertTrue(bruto.startswith(b"\xef\xbb\xbf"))  # BOM p/ Excel
+        conteudo = bruto.decode("utf-8-sig")
         self.assertIn("Prontuário", conteudo)
         self.assertIn("P1", conteudo)
 

@@ -48,8 +48,15 @@ class _Echo:
 
 def exportar_csv(qs):
     writer = csv.writer(_Echo())
+
+    def _stream():
+        # BOM UTF-8: Excel (pt-BR) lê acentos corretamente.
+        yield "﻿"
+        for linha in _linhas(qs):
+            yield writer.writerow(linha)
+
     resposta = StreamingHttpResponse(
-        (writer.writerow(linha) for linha in _linhas(qs)),
+        _stream(),
         content_type="text/csv; charset=utf-8",
     )
     resposta["Content-Disposition"] = 'attachment; filename="relatorio-casos.csv"'

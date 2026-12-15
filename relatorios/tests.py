@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from rest_framework.test import APITestCase
 
 from accounts.models import Unidade
@@ -9,6 +10,11 @@ User = get_user_model()
 
 class RelatoriosTests(APITestCase):
     """Agregadores de relatorios (S9-01/02/07)."""
+
+    def setUp(self):
+        # O resumo é cacheado (LocMem). Limpa entre testes para que mutações de
+        # um teste não vazem para outro pelo cache compartilhado.
+        cache.clear()
 
     @classmethod
     def setUpTestData(cls):
@@ -104,6 +110,25 @@ class RelatoriosTests(APITestCase):
         data = self.client.get("/api/relatorios/resumo/").data
         # ha 1 encerrado -> tempo medio nao nulo
         self.assertIsNotNone(data["tempo_medio_encerramento_horas"])
+
+    def test_resolutividade(self):
+        # Marca o caso encerrado como resolvido na APS.
+        Caso.objects.filter(estado=Caso.Estado.ENCERRADO).update(
+            desfecho=Caso.Desfecho.RESOLVIDO_APS
+        )
+        self.client.force_authenticate(self.gestor)
+        r = self.client.get("/api/relatorios/resumo/").data["resolutividade"]
+        self.assertEqual(r["resolvido_aps"], 1)
+        self.assertEqual(r["encaminhado"], 0)
+        self.assertEqual(r["taxa_aps"], 100.0)
+
+    def test_resolutividade_sem_encerrados_taxa_nula(self):
+        Caso.objects.filter(estado=Caso.Estado.ENCERRADO).update(
+            estado=Caso.Estado.ABERTO
+        )
+        self.client.force_authenticate(self.gestor)
+        r = self.client.get("/api/relatorios/resumo/").data["resolutividade"]
+        self.assertIsNone(r["taxa_aps"])
 
     # ── Produtividade (S9-02) ──────────────────────────────────────────
     def test_produtividade_conta_casos_atendidos(self):

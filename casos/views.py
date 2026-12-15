@@ -163,6 +163,34 @@ class CasoViewSet(
             .select_related("usuario", "caso")
             .order_by("-created_at")[:300]
         )
+
+        def _nome(a):
+            if not a.usuario:
+                return "—"
+            return a.usuario.get_full_name() or a.usuario.get_username()
+
+        # Exportação CSV: relatório que o titular pode receber (LGPD).
+        if request.query_params.get("formato") == "csv":
+            import csv
+
+            from django.http import HttpResponse
+            from django.utils import timezone as _tz
+
+            resp = HttpResponse(content_type="text/csv; charset=utf-8")
+            resp["Content-Disposition"] = f'attachment; filename="acessos-{cpf}.csv"'
+            writer = csv.writer(resp)
+            writer.writerow(["caso_id", "usuario", "perfil", "quando"])
+            for a in registros:
+                writer.writerow(
+                    [
+                        a.caso_id,
+                        _nome(a),
+                        a.usuario.perfil if a.usuario else "",
+                        _tz.localtime(a.created_at).strftime("%d/%m/%Y %H:%M"),
+                    ]
+                )
+            return resp
+
         return Response(
             {
                 "cpf": cpf,
@@ -171,11 +199,7 @@ class CasoViewSet(
                     {
                         "id": a.id,
                         "caso_id": a.caso_id,
-                        "usuario": (
-                            a.usuario.get_full_name() or a.usuario.get_username()
-                            if a.usuario
-                            else "—"
-                        ),
+                        "usuario": _nome(a),
                         "perfil": a.usuario.perfil if a.usuario else None,
                         "quando": a.created_at,
                     }

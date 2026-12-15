@@ -283,6 +283,11 @@ class NotificacaoEmailTests(APITestCase):
         alternativas = mail.outbox[0].alternatives
         self.assertEqual(alternativas[0][1], "text/html")
         self.assertIn("Matrici@mente", alternativas[0][0])
+        # LGPD: o e-mail (canal externo) não pode conter o CPF/prontuário.
+        m = mail.outbox[0]
+        self.assertNotIn("P1", m.subject)
+        self.assertNotIn("P1", m.body)
+        self.assertNotIn("P1", alternativas[0][0])
 
     def test_nao_envia_email_quando_opt_out(self):
         User.objects.filter(pk__in=[self.esp1.pk, self.esp2.pk]).update(

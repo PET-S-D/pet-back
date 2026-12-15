@@ -188,6 +188,14 @@ class Caso(models.Model):
         verbose_name = "Caso"
         verbose_name_plural = "Casos"
         ordering = ["-created_at"]
+        indexes = [
+            # Filtros mais frequentes: escopo por unidade de destino, estado e
+            # reincidência/auditoria por prontuário (CPF).
+            models.Index(fields=["unidade_destino", "estado"]),
+            models.Index(fields=["estado"]),
+            models.Index(fields=["prontuario"]),
+            models.Index(fields=["created_at"]),
+        ]
 
     def __str__(self):
         return f"Caso #{self.pk} — {self.get_estado_display()}"

@@ -386,6 +386,8 @@ class LembreteTaskTests(APITestCase):
         # email apenas para quem opta (aps)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("aps@t.com", mail.outbox[0].to)
+        # LGPD: o e-mail (canal externo) não pode conter o CPF/prontuário.
+        self.assertNotIn(self.caso.prontuario, mail.outbox[0].body)
         r.refresh_from_db()
         self.assertTrue(r.lembrete_24h_enviado)
 

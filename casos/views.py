@@ -178,6 +178,8 @@ class CasoViewSet(
 
             resp = HttpResponse(content_type="text/csv; charset=utf-8")
             resp["Content-Disposition"] = f'attachment; filename="acessos-{cpf}.csv"'
+            # BOM UTF-8: Excel (pt-BR) interpreta acentos corretamente.
+            resp.write("﻿")
             writer = csv.writer(resp)
             writer.writerow(["caso_id", "usuario", "perfil", "quando"])
             for a in registros:

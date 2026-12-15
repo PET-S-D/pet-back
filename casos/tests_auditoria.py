@@ -79,7 +79,8 @@ class AcessosPacienteTests(APITestCase):
         resp = self.client.get(self._url() + "&formato=csv")
         self.assertEqual(resp.status_code, 200)
         self.assertIn("text/csv", resp["Content-Type"])
-        corpo = resp.content.decode("utf-8")
+        self.assertTrue(resp.content.startswith(b"\xef\xbb\xbf"))  # BOM p/ Excel
+        corpo = resp.content.decode("utf-8-sig")
         self.assertIn("caso_id,usuario,perfil,quando", corpo)
         # 2 acessos semeados + cabeçalho.
         self.assertEqual(len([ln for ln in corpo.splitlines() if ln.strip()]), 3)

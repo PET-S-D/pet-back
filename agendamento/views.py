@@ -84,7 +84,10 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
             f"UID:reuniao-{reuniao.id}@matriciamente",
             f"DTSTART:{inicio.strftime(fmt)}",
             f"DTEND:{fim.strftime(fmt)}",
-            f"SUMMARY:{_esc('Matriciamento — caso ' + reuniao.caso.prontuario)}",
+            # Sem CPF/prontuário: o .ics vai para calendário externo (LGPD —
+            # minimização). Identifica o caso só pelo id interno.
+            f"SUMMARY:{_esc('Reunião de matriciamento')}",
+            f"X-CASO-ID:{reuniao.caso_id}",
             f"LOCATION:{_esc(local)}",
             f"DESCRIPTION:{_esc(reuniao.pauta)}",
             "END:VEVENT",

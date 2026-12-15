@@ -93,6 +93,21 @@ class ReuniaoAPITests(APITestCase):
         self.assertIn(self.esp.id, destinatarios)
         self.assertNotIn(self.aps.id, destinatarios)
 
+    def test_cancelar_notifica_participantes(self):
+        from notificacoes.models import Notificacao
+
+        r = Reuniao.objects.create(
+            caso=self.caso, data_hora=self._amanha(), criado_por=self.aps
+        )
+        r.participantes.set([self.aps, self.esp])
+        self.client.force_authenticate(self.aps)
+        resp = self.client.delete(f"{self.URL}{r.id}/")
+        self.assertEqual(resp.status_code, 204)
+        qs = Notificacao.objects.filter(tipo=Notificacao.Tipo.REUNIAO_CANCELADA)
+        destinatarios = set(qs.values_list("destinatario", flat=True))
+        self.assertIn(self.esp.id, destinatarios)
+        self.assertNotIn(self.aps.id, destinatarios)
+
     def test_export_ics(self):
         r = Reuniao.objects.create(
             caso=self.caso,

@@ -33,15 +33,31 @@ real, agendamento, relatórios gerenciais e territórios/áreas de cobertura.
 
 - **Casos de matriciamento** com máquina de estados auditada (aberto → em
   discussão → reunião/complemento → encerrado/recusado)
+- **Devolutiva estruturada** à APS no encerramento (conduta, plano de
+  acompanhamento, sinais de alerta) + **desfecho** do caso
 - **Chat em tempo real** por caso (WebSocket via Channels)
 - **Agendamento** de reuniões com disponibilidade semanal, sugestão de horário
-  e lembretes (Celery)
+  e lembretes (Celery, 24h e 1h antes)
 - **Priorização** (escore de risco + SLA) e painel de pendências
 - **Anexos** por caso e **resumo automático** (determinístico)
 - **Unidades, territórios e áreas de cobertura** (mapas por USF)
 - **Relatórios** gerenciais (resumo, produtividade, série temporal, geográfico,
-  heatmap de carga) e exportação CSV/XLSX
-- **Autenticação JWT** com perfis (APS, Especializado, Gestor, Admin)
+  heatmap de carga, **resolutividade** resolvido-na-APS × encaminhado) e
+  exportação CSV/XLSX
+- **Governança da equipe pelo gestor**: cadastro, desativação e realocação de
+  profissionais por **fluxo de aprovação do admin**, com notificação de volta
+- **Autenticação JWT** com perfis (APS, Especializado, Gestor, Admin) e
+  **2FA (TOTP)** opcional para gestor/admin
+
+### 🔒 Segurança e LGPD
+
+- **Criptografia em repouso** dos campos clínicos (descrição, parecer,
+  devolutiva) via Fernet (`FIELD_ENCRYPTION_KEY`)
+- **Expurgo automático**: anonimização de casos encerrados além do prazo de
+  retenção (Celery beat diário)
+- **Auditoria de acessos por paciente** (direito do titular de saber quem
+  acessou seus dados) e trilha de acesso por caso
+- **Rate limiting** dedicado no login (anti força-bruta)
 
 ## 🛠️ Stack
 
@@ -106,6 +122,7 @@ Roda em push e PR para `main` e `develop`:
 |-----|-----------|
 | Formatação | `black --check` |
 | Lint | `flake8` |
+| Migrations pendentes | `manage.py makemigrations --check` |
 | Migrations | `manage.py migrate` |
 | Testes | `manage.py test` (Postgres service) |
 

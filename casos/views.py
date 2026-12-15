@@ -91,6 +91,12 @@ class CasoViewSet(
         if estado:
             qs = qs.filter(estado=estado)
 
+        # Filtro por desfecho (drill-down da resolutividade: ver quais casos
+        # foram resolvidos na APS, encaminhados etc.).
+        desfecho = params.get("desfecho")
+        if desfecho:
+            qs = qs.filter(desfecho=desfecho)
+
         # `ativos`: só casos em andamento (não encerrados/recusados). Usado pelo
         # painel do gestor para ver os casos ativos da unidade no momento.
         if params.get("ativos") in ("1", "true", "True"):

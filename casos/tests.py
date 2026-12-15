@@ -291,6 +291,14 @@ class CasoListTests(APITestCase):
         resp = self.client.get(self.URL, {"unidade": self.ambul.id})
         self.assertEqual(self._ids(resp), {self.caso3.id})
 
+    def test_filtro_por_desfecho(self):
+        Caso.objects.filter(pk=self.caso1.id).update(
+            estado=Caso.Estado.ENCERRADO, desfecho=Caso.Desfecho.RESOLVIDO_APS
+        )
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get(self.URL, {"desfecho": Caso.Desfecho.RESOLVIDO_APS})
+        self.assertEqual(self._ids(resp), {self.caso1.id})
+
     def test_filtro_por_data_fim_no_passado_retorna_vazio(self):
         self.client.force_authenticate(self.gestor)
         resp = self.client.get(self.URL, {"data_fim": "2000-01-01"})

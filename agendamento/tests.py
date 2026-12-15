@@ -81,6 +81,18 @@ class ReuniaoAPITests(APITestCase):
         resp = self.client.post(self.URL, self._payload(), format="json")
         self.assertEqual(resp.status_code, 403)
 
+    def test_agendar_notifica_participantes(self):
+        from notificacoes.models import Notificacao
+
+        self.client.force_authenticate(self.aps)
+        resp = self.client.post(self.URL, self._payload(), format="json")
+        self.assertEqual(resp.status_code, 201)
+        qs = Notificacao.objects.filter(tipo=Notificacao.Tipo.REUNIAO_AGENDADA)
+        # notifica os participantes, menos quem agendou (aps)
+        destinatarios = set(qs.values_list("destinatario", flat=True))
+        self.assertIn(self.esp.id, destinatarios)
+        self.assertNotIn(self.aps.id, destinatarios)
+
     def test_export_ics(self):
         r = Reuniao.objects.create(
             caso=self.caso,

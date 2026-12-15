@@ -159,6 +159,28 @@ class ReuniaoViewSet(viewsets.ModelViewSet):
         reuniao.participantes.add(*participantes_do_caso(caso))
         reuniao.participantes.add(self.request.user)
 
+        # Notifica os participantes (exceto quem agendou) da reunião marcada.
+        from notificacoes.models import Notificacao
+
+        payload = {
+            "reuniao_id": reuniao.id,
+            "caso_id": caso.id,
+            "data_hora": reuniao.data_hora.isoformat(),
+        }
+        destinatarios = [
+            u for u in reuniao.participantes.all() if u != self.request.user
+        ]
+        Notificacao.objects.bulk_create(
+            [
+                Notificacao(
+                    destinatario=u,
+                    tipo=Notificacao.Tipo.REUNIAO_AGENDADA,
+                    payload=payload,
+                )
+                for u in destinatarios
+            ]
+        )
+
         # S6-02: agendar move o caso para AGUARDANDO_REUNIAO (auditado).
         caso = reuniao.caso
         if caso.estado == Caso.Estado.EM_DISCUSSAO:

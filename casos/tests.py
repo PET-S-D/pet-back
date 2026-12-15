@@ -1159,6 +1159,27 @@ class CasoPDFTests(APITestCase):
         # historico com abertura + transicoes
         self.assertGreaterEqual(len(s["historico"]), 3)
 
+    def test_relatorio_inclui_devolutiva(self):
+        from casos.pdf import montar_secoes
+
+        self.caso.desfecho = Caso.Desfecho.RESOLVIDO_APS
+        self.caso.conduta = "Ajustar medicação"
+        self.caso.plano_acompanhamento = "Retorno em 30 dias"
+        self.caso.sinais_alerta = "Piora do humor"
+        self.caso.save(
+            update_fields=[
+                "desfecho",
+                "conduta",
+                "plano_acompanhamento",
+                "sinais_alerta",
+            ]
+        )
+        s = montar_secoes(self.caso)
+        self.assertEqual(s["desfecho"], "Resolvido na APS")
+        self.assertEqual(s["devolutiva"]["conduta"], "Ajustar medicação")
+        self.assertEqual(s["devolutiva"]["plano_acompanhamento"], "Retorno em 30 dias")
+        self.assertEqual(s["devolutiva"]["sinais_alerta"], "Piora do humor")
+
     def test_endpoint_retorna_pdf(self):
         self.client.force_authenticate(self.aps)
         resp = self.client.get(self._url())

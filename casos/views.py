@@ -94,14 +94,7 @@ class CasoViewSet(
         # `ativos`: só casos em andamento (não encerrados/recusados). Usado pelo
         # painel do gestor para ver os casos ativos da unidade no momento.
         if params.get("ativos") in ("1", "true", "True"):
-            qs = qs.filter(
-                estado__in=[
-                    Caso.Estado.ABERTO,
-                    Caso.Estado.EM_DISCUSSAO,
-                    Caso.Estado.AGUARDANDO_REUNIAO,
-                    Caso.Estado.AGUARDANDO_COMPLEMENTO,
-                ]
-            )
+            qs = qs.filter(estado__in=Caso.ESTADOS_ATIVOS)
 
         unidade = params.get("unidade")
         if unidade:
@@ -225,14 +218,7 @@ class CasoViewSet(
         """
         from .prioridade import escore, precisa_acao, sla_status
 
-        qs = self._base_scoped_qs(request.user).filter(
-            estado__in=[
-                Caso.Estado.ABERTO,
-                Caso.Estado.EM_DISCUSSAO,
-                Caso.Estado.AGUARDANDO_REUNIAO,
-                Caso.Estado.AGUARDANDO_COMPLEMENTO,
-            ]
-        )
+        qs = self._base_scoped_qs(request.user).filter(estado__in=Caso.ESTADOS_ATIVOS)
         perfil = getattr(request.user, "perfil", None)
         casos = list(qs)
         if perfil in (User.Perfil.APS, User.Perfil.ESPECIALIZADO):

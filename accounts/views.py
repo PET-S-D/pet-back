@@ -1,6 +1,6 @@
 from django.http import HttpResponse
-from drf_spectacular.utils import extend_schema
-from rest_framework import viewsets, filters
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers, viewsets, filters
 from rest_framework.decorators import action
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -48,6 +48,22 @@ class LoginView(TokenObtainPairView):
     throttle_scope = "login"
 
 
+class _CodigoSerializer(serializers.Serializer):
+    """Entrada dos endpoints de confirmação/desativação de 2FA."""
+
+    codigo = serializers.CharField(help_text="Código de 6 dígitos do autenticador.")
+
+
+@extend_schema(
+    request=None,
+    responses=inline_serializer(
+        "TwoFactorSetup",
+        {
+            "secret": serializers.CharField(),
+            "otpauth_uri": serializers.CharField(),
+        },
+    ),
+)
 class TwoFactorSetupView(APIView):
     """Inicia a configuração de 2FA (TOTP). Restrito a admin/gestor."""
 
@@ -68,9 +84,11 @@ class TwoFactorSetupView(APIView):
         )
 
 
+@extend_schema(request=_CodigoSerializer, responses=_CodigoSerializer)
 class TwoFactorConfirmView(APIView):
     """Confirma o 2FA validando o primeiro código do autenticador."""
 
+    serializer_class = _CodigoSerializer
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -84,9 +102,11 @@ class TwoFactorConfirmView(APIView):
         return Response({"otp_enabled": True})
 
 
+@extend_schema(request=_CodigoSerializer, responses=_CodigoSerializer)
 class TwoFactorDisableView(APIView):
     """Desativa o 2FA (exige um código válido para evitar desativação indevida)."""
 
+    serializer_class = _CodigoSerializer
     permission_classes = [IsAuthenticated]
 
     def post(self, request):

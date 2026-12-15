@@ -123,16 +123,16 @@ class CasoSerializer(serializers.ModelSerializer):
             obj._resumo_prio = cache
         return cache
 
-    def get_prioridade(self, obj):
+    def get_prioridade(self, obj) -> str:
         return self._resumo(obj)["prioridade"]
 
-    def get_escore(self, obj):
+    def get_escore(self, obj) -> int:
         return self._resumo(obj)["escore"]
 
-    def get_sla(self, obj):
+    def get_sla(self, obj) -> str:
         return self._resumo(obj)["sla"]
 
-    def get_dias_parado(self, obj):
+    def get_dias_parado(self, obj) -> int:
         return self._resumo(obj)["dias_parado"]
 
     def validate_unidade_destino(self, unidade):

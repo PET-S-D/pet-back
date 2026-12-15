@@ -64,6 +64,28 @@ class AuthTests(APITestCase):
         response = self.client.get(self.me_url)
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_me_patch_altera_receber_emails(self):
+        self.client.force_authenticate(user=self.user)
+        resp = self.client.patch(
+            self.me_url, {"receber_emails": False}, format="json"
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertFalse(resp.data["receber_emails"])
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.receber_emails)
+
+    def test_me_patch_nao_escala_privilegio(self):
+        self.client.force_authenticate(user=self.user)
+        resp = self.client.patch(
+            self.me_url,
+            {"perfil": "ADMIN", "is_active": True, "receber_emails": True},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        # perfil permanece inalterado — só receber_emails é editável por si.
+        self.assertEqual(self.user.perfil, "GESTOR")
+
 
 class UsersPermissaoTests(APITestCase):
     """S1-03: testes de permissao no endpoint /api/auth/users/."""

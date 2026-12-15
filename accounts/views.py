@@ -170,6 +170,28 @@ class UserMeView(APIView):
         serializer = UserSerializer(request.user)
         return Response(serializer.data)
 
+    @extend_schema(
+        request=inline_serializer(
+            "AtualizarPreferencias",
+            {"receber_emails": serializers.BooleanField()},
+        ),
+        responses=UserSerializer,
+    )
+    def patch(self, request):
+        """Permite ao próprio usuário ajustar suas preferências.
+
+        Whitelist explícita: só `receber_emails` (nunca perfil/unidade/status,
+        para não permitir escalonamento de privilégio).
+        """
+        if "receber_emails" in request.data:
+            # BooleanField parseia true/false/1/0/"true"/"false" (form ou JSON).
+            valor = serializers.BooleanField().to_internal_value(
+                request.data["receber_emails"]
+            )
+            request.user.receber_emails = valor
+            request.user.save(update_fields=["receber_emails"])
+        return Response(UserSerializer(request.user).data)
+
 
 class UserViewSet(viewsets.ModelViewSet):
     """CRUD de usuários — restrito a ADMIN (S1-03)."""

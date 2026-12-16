@@ -208,7 +208,9 @@ class Command(BaseCommand):
             unidade = None
             if perfil == "APS":
                 unidade = usf_carla
-            elif perfil == "ESPECIALIZADO":
+            elif perfil in ("ESPECIALIZADO", "GESTOR"):
+                # Gestor gere a unidade de destino (CAPS Noraci): assim pode
+                # alocar/realocar os especialistas dessa unidade nos casos.
                 unidade = dest["CAPS Noraci Pedrosa"]
             u, _ = User.objects.get_or_create(
                 email=email,

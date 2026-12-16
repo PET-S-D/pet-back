@@ -154,9 +154,40 @@ class CasoDetailSerializer(CasoSerializer):
     """Caso com a timeline de histórico embutida (usado no retrieve)."""
 
     historico = CasoHistoricoSerializer(many=True, read_only=True)
+    alocacao_pendente = serializers.SerializerMethodField()
 
     class Meta(CasoSerializer.Meta):
-        fields = CasoSerializer.Meta.fields + ["historico"]
+        fields = CasoSerializer.Meta.fields + ["historico", "alocacao_pendente"]
+
+    def get_alocacao_pendente(self, obj):
+        """
+        Solicitação de alocação do gestor aguardando aprovação do admin.
+
+        Quando o gestor escolhe um especialista, a troca não ocorre na hora:
+        abre uma solicitação PENDENTE. Este campo deixa isso visível no front
+        (badge "Alocação pendente"), evitando a impressão de que nada mudou.
+        Retorna None quando não há solicitação em aberto para o caso.
+        """
+        from accounts.models import SolicitacaoDesativacao
+
+        s = (
+            SolicitacaoDesativacao.objects.filter(
+                tipo=SolicitacaoDesativacao.Tipo.ALOCACAO,
+                status=SolicitacaoDesativacao.Status.PENDENTE,
+                dados__caso_id=obj.id,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+        if not s:
+            return None
+        return {
+            "especialista_nome": s.dados.get("especialista_nome"),
+            "solicitante_nome": (
+                s.solicitante.get_full_name() if s.solicitante_id else None
+            ),
+            "created_at": s.created_at,
+        }
 
 
 class TransicaoSerializer(serializers.Serializer):

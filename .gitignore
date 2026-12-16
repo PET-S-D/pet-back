@@ -32,3 +32,6 @@ staticfiles/
 Thumbs.db
 
 create_admin.py
+
+# Celery beat runtime schedule
+celerybeat-schedule*

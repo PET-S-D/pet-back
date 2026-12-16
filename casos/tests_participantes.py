@@ -373,6 +373,21 @@ class GestorUnidadeTests(APITestCase):
         self.caso.refresh_from_db()
         self.assertIsNone(self.caso.responsavel_id)
 
+    def test_detalhe_expoe_alocacao_pendente(self):
+        # Sem solicitação: campo vem nulo.
+        self.client.force_authenticate(self.gestor_unidade)
+        resp = self.client.get(f"/api/casos/{self.caso.id}/")
+        self.assertIsNone(resp.data["alocacao_pendente"])
+
+        # Após o gestor abrir a solicitação, o detalhe sinaliza a pendência
+        # (base para o badge "Alocação pendente de aprovação" no front).
+        self.client.post(f"/api/casos/{self.caso.id}/alocar/", {"usuario": self.esp.id})
+        resp = self.client.get(f"/api/casos/{self.caso.id}/")
+        pend = resp.data["alocacao_pendente"]
+        self.assertIsNotNone(pend)
+        self.assertEqual(pend["especialista_nome"], "Rafa")
+        self.assertEqual(pend["solicitante_nome"], self.gestor_unidade.get_full_name())
+
     def test_admin_aprova_alocacao_define_responsavel(self):
         from accounts.models import User as U
 

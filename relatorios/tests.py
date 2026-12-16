@@ -420,3 +420,93 @@ class RelatorioGestorUnidadeTests(APITestCase):
             "/api/relatorios/resumo/", {"unidade": self.ambul.id}
         ).data
         self.assertEqual(data["total"], 3)
+
+
+class RelatorioPDFTests(APITestCase):
+    """Relatório executivo em PDF (S9-06)."""
+
+    def setUp(self):
+        cache.clear()
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ubs = Unidade.objects.create(nome="UBS P", tipo=Unidade.Tipo.APS)
+        cls.caps = Unidade.objects.create(nome="CAPS P", tipo=Unidade.Tipo.CAPS)
+        cls.aps = User.objects.create_user(
+            username="apsp",
+            email="apsp@t.com",
+            password="x",
+            perfil=User.Perfil.APS,
+            unidade=cls.ubs,
+        )
+        cls.esp = User.objects.create_user(
+            username="espp",
+            email="espp@t.com",
+            password="x",
+            first_name="Rafa",
+            last_name="M",
+            perfil=User.Perfil.ESPECIALIZADO,
+            unidade=cls.caps,
+        )
+        cls.gestor = User.objects.create_user(
+            username="gp",
+            email="gp@t.com",
+            password="x",
+            perfil=User.Perfil.GESTOR,
+        )
+        # 1 aberto, 1 encerrado resolvido na APS, 1 encerrado encaminhado
+        cls._caso("Q1", Caso.Estado.ABERTO)
+        cls._caso("Q2", Caso.Estado.ENCERRADO, Caso.Desfecho.RESOLVIDO_APS)
+        cls._caso("Q3", Caso.Estado.ENCERRADO, Caso.Desfecho.ENCAMINHADO)
+
+    @classmethod
+    def _caso(cls, pront, estado, desfecho=""):
+        caso = Caso.objects.create(
+            prontuario=pront,
+            descricao="d",
+            unidade_origem=cls.ubs,
+            unidade_destino=cls.caps,
+            criador=cls.aps,
+        )
+        if estado != Caso.Estado.ABERTO:
+            caso._autor = cls.esp
+            caso.estado = estado
+            caso.desfecho = desfecho
+            caso.parecer_final = "parecer"
+            caso.save()
+        return caso
+
+    def test_pdf_gestor_recebe_pdf(self):
+        self.client.force_authenticate(self.gestor)
+        resp = self.client.get("/api/relatorios/export-pdf/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "application/pdf")
+        self.assertIn("attachment", resp["Content-Disposition"])
+        conteudo = b"".join(resp.streaming_content) if resp.streaming else resp.content
+        self.assertTrue(conteudo.startswith(b"%PDF"))
+        self.assertGreater(len(conteudo), 1000)
+
+    def test_pdf_aps_403(self):
+        self.client.force_authenticate(self.aps)
+        self.assertEqual(
+            self.client.get("/api/relatorios/export-pdf/").status_code, 403
+        )
+
+    def test_pdf_anonimo_401(self):
+        self.assertEqual(
+            self.client.get("/api/relatorios/export-pdf/").status_code, 401
+        )
+
+    def test_secoes_executivo_calcula_resolutividade(self):
+        from relatorios.pdf import montar_secoes_executivo
+
+        secoes = montar_secoes_executivo({})
+        # taxa_aps = 1 resolvido / (1 resolvido + 1 encaminhado) = 50%
+        resol = dict(secoes["resolutividade"])
+        self.assertEqual(resol["Taxa de resolução na APS"], "50.0%")
+        self.assertEqual(resol["Resolvidos na APS"], "1")
+        self.assertEqual(resol["Encaminhados para a especializada"], "1")
+        # visão geral reflete 3 casos (1 aberto, 2 encerrados)
+        vg = dict(secoes["visao_geral"])
+        self.assertEqual(vg["Total de casos"], "3")
+        self.assertEqual(vg["Encerrados"], "2")

@@ -2,7 +2,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import cache, export, metrics
+from django.http import HttpResponse
+
+from . import cache, export, metrics, pdf
 from .metrics import _casos_filtrados
 from .permissions import IsGestorOuAdmin
 
@@ -101,3 +103,21 @@ class ExportCasosView(APIView):
         if formato == "xlsx":
             return export.exportar_xlsx(qs)
         return export.exportar_csv(qs)
+
+
+class ExportRelatorioPDFView(APIView):
+    """
+    Relatório executivo de indicadores em PDF (S9-06): visão geral,
+    resolutividade, casos por estado, carga por unidade, evolução mensal e
+    produtividade. Mesmos filtros/escopo do resumo. Restrito a GESTOR/ADMIN.
+    """
+
+    permission_classes = [IsAuthenticated, IsGestorOuAdmin]
+
+    def get(self, request):
+        conteudo = pdf.gerar_pdf_executivo(_escopar(request))
+        resp = HttpResponse(conteudo, content_type="application/pdf")
+        resp["Content-Disposition"] = (
+            'attachment; filename="relatorio-executivo-matricimente.pdf"'
+        )
+        return resp

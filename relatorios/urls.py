@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     CargaUnidadesView,
     ExportCasosView,
+    ExportRelatorioPDFView,
     GeograficoView,
     ProdutividadeView,
     ResumoView,
@@ -35,5 +36,10 @@ urlpatterns = [
         "relatorios/casos/export/",
         ExportCasosView.as_view(),
         name="relatorios-export",
+    ),
+    path(
+        "relatorios/export-pdf/",
+        ExportRelatorioPDFView.as_view(),
+        name="relatorios-export-pdf",
     ),
 ]
